@@ -1,0 +1,84 @@
+.page2-body { overflow: auto; }
+.page2-viewport { width: 100%; overflow-x: clip; background: #fffefb; }
+.page2-scaled { position: relative; margin: 0 auto; }
+.page2-artboard { position: relative; width: 1728px; background: #fffefb; }
+.page2-message { min-height: 1117px; padding: 160px 6%; font: 400 32px 'Bona Nova SC', serif; color: #9a7f62; }
+.page2-artboard a { cursor: pointer; text-decoration: none; }
+.page2-artboard [data-name='little gems'], .page2-artboard [data-name='loginbutton'] { cursor: pointer; }
+.page2-artboard [data-name='header'] { z-index: 10; }
+.page2-artboard .fg-cc3a63778b { border-width: 1px 0 0; }
+.page2-home { position: relative; width: 1728px; height: 2363px; }
+.page2-home-category { position: absolute; width: 0; height: 0; user-select: none; }
+.page2-category-art { position: absolute; bottom: 0; left: 0; transform: translateX(-50%); }
+.page2-category-art img { position: absolute; top: 0; left: 0; transform-origin: top left; pointer-events: none; }
+.page2-category-art span { position: absolute; top: 83.04%; left: 50%; transform: translateX(-50%); white-space: nowrap; font: 400 24px/normal 'Bona Nova SC', serif; }
+.page2-home-products { position: absolute; left: 156px; top: 1380px; width: 1563px; height: 559px; }
+.page2-home-heading { display: flex; align-items: flex-end; justify-content: space-between; height: 61px; width: 1558px; }
+.page2-home-heading [role='tab'] { font-family: 'Bona Nova SC', serif; line-height: 1.05; white-space: nowrap; }
+.page2-see-more { border: 0; box-shadow: none; }
+.page2-see-more > img { flex: none; }
+.page2-home-carousel { margin-top: 32px; height: 466px; gap: .5px; }
+.page2-horizontal { display: flex; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; cursor: grab; touch-action: pan-x pan-y; }
+.page2-horizontal::-webkit-scrollbar { display: none; }
+.page2-horizontal[data-dragging='true'] { cursor: grabbing; user-select: none; }
+.page2-horizontal:focus-visible { outline: 2px solid #9a7f62; outline-offset: 4px; }
+.page2-product-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; width: 382.5px; height: 466px; flex: 0 0 382.5px; }
+.page2-product-card .fg-2be1b2270e { pointer-events: none; }
+.page2-product-card .page2-card-cart { pointer-events: auto; }
+.page2-card-cart { width: 18px; height: 18px; display: grid; place-items: center; font-size: 18px; line-height: 1; color: #9a7f62; }
+.page2-selector { position: absolute; width: 331px; z-index: 6; background: #fffefb; }
+.page2-selector-collection { left: 67px; top: 175px; }
+.page2-selector-category { left: 66px; top: 164px; }
+.page2-selector-trigger { display: block; position: relative; width: 331px; height: 50px; text-align: left; white-space: nowrap; color: #cc9723; font: 400 48px/1.05 'Bona Nova SC', serif; }
+.page2-selector-trigger > img { position: absolute; left: 311px; top: 23.44px; }
+.page2-selector-options { overflow: hidden; display: flex; flex-direction: column; gap: 6.2px; padding-left: 4px; }
+.page2-selector-options > button { display: block; text-align: left; color: #737373; font: 400 36px/1.05 'Bona Nova SC', serif; }
+.page2-selector-options > button:focus-visible { outline-offset: -2px; }
+.page2-listing { position: relative; padding-top: 255px; width: 1728px; }
+.page2-product-grid { margin-left: 67px; width: 1636.5px; min-height: 1490px; display: grid; grid-template-columns: repeat(4, 382.5px); column-gap: 35.5px; row-gap: 46px; align-content: start; }
+.page2-grid-more { display: block; margin: 16px auto 40px; height: 24px; color: #9a7f62; font: 300 20px/24px Montserrat, sans-serif; }
+.page2-grid-more:disabled { cursor: default; }
+.page2-detail { position: relative; width: 1728px; }
+.page2-detail-hero { position: relative; height: 1142px; }
+.page2-product-summary { position: absolute; top: 428px; left: 198px; width: 1527px; height: 714px; }
+.page2-detail .fg-625012ab33 { background-image: linear-gradient(to bottom, rgba(255,255,255,0) 0%, #fffefb 88.462%); pointer-events: none; }
+.page2-detail-content { margin-left: 198px; width: 1527px; padding-bottom: 40px; }
+.page2-story { margin-left: 12px; width: 1295px; margin-bottom: 23px; display: flex; flex-direction: column; align-items: center; }
+.page2-story-text { position: relative; width: 1295px; color: #9a7f62; font: 400 16px/normal Montserrat, sans-serif; }
+.page2-story-text > div { width: 1195px; }
+.page2-story-text p { margin: 0; white-space: pre-wrap; }
+.page2-story-text.is-short { height: 185px; overflow: hidden; }
+/* Blur only the final visible line; leave all preceding text sharp. */
+.page2-story-text.is-short::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 20px; backdrop-filter: blur(3.5px); -webkit-backdrop-filter: blur(3.5px); pointer-events: none; }
+.page2-story-text.is-full { height: auto; overflow: visible; }
+.page2-story-toggle { position: relative; height: 26px; color: #737373; font: 300 16px/19px Montserrat, sans-serif; padding-bottom: 7px; }
+.page2-story-toggle > span { position: absolute; top: 19px; left: calc(50% - 4.5px); }
+.page2-story-toggle > span img + img { margin-top: -1px; }
+.page2-story-toggle > span.is-full { transform: rotate(180deg); }
+.page2-gallery { width: 1437px; height: 360px; gap: 40px; }
+.page2-gallery-picture { position: relative; flex: 0 0 300px; width: 300px; height: 360px; overflow: hidden; cursor: zoom-in; }
+.page2-quantity { position: absolute; left: 1509px; top: 852px; width: 125px; height: 29px; display: flex; align-items: center; justify-content: space-between; color: #9a7f62; font: 400 24px/29px Montserrat, sans-serif; }
+.page2-quantity button { display: grid; place-items: center; min-height: 24px; }
+.page2-quantity-line { position: absolute; left: 21px; top: 27px; }
+.page2-lightbox { position: fixed; inset: 0; margin: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: 0; border: 0; background: rgba(48,39,31,.88); }
+.page2-lightbox[open] { display: flex; align-items: center; justify-content: center; }
+.page2-lightbox::backdrop { background: transparent; }
+.page2-lightbox > img { width: auto; height: auto; max-width: 88vw; max-height: 88dvh; object-fit: contain; }
+.page2-lightbox-close { position: absolute; right: 36px; top: 24px; color: #fffefb; font: 300 48px/1 Montserrat, sans-serif; }
+/* Portal outside the scaled artboard: fixed really means fixed to the viewport. */
+.page2-mini-fixed { position: fixed; top: 0; z-index: 20; pointer-events: none; overflow: clip; }
+.page2-mini-design { position: absolute; top: 0; left: 0; width: 276px; transform-origin: top left; pointer-events: none; }
+.page2-mini-shade { position: absolute; left: 0; top: 0; height: 100%; background: linear-gradient(to right, #737373, rgba(217,217,217,0)); }
+.page2-mini-viewport { position: absolute; inset: 0 0 28px; overflow: clip; }
+.page2-mini-slide { position: absolute; left: 31px; top: 112px; width: 117px; }
+.page2-mini-column { position: relative; display: flex; flex-direction: column; align-items: center; gap: 30px; touch-action: none; cursor: grab; }
+.page2-mini-column:active { cursor: grabbing; }
+.page2-mini-product { position: relative; flex: 0 0 116px; width: 144.573px; height: 116px; }
+.page2-mini-product > img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.page2-mini-toggle { pointer-events: auto; position: absolute; left: 0; width: 22px; height: 165px; }
+.page2-mini-toggle > img { position: absolute; top: 0; left: 22px; transform-origin: top left; transform: rotate(90deg); }
+.page2-mini-toggle > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; writing-mode: vertical-rl; text-orientation: upright; color: #fffefb; font: 400 11px/11px Montserrat, sans-serif; }
+.page2-mini-show { pointer-events: auto; position: absolute; left: 7px; bottom: 0; width: 165px; height: 22px; }
+.page2-mini-show > img { position: absolute; inset: 0; }
+.page2-mini-show > span { position: absolute; left: 35px; top: 5px; color: #9a7f62; font: 300 9px/normal Montserrat, sans-serif; white-space: nowrap; }
+.page2-mini-show:disabled { pointer-events: none; }

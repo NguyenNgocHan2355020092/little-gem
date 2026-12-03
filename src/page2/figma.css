@@ -1,0 +1,197 @@
+/* Generated from exact Figma layout values; no Tailwind runtime. */
+.fg-d1d17f4f1c{position:absolute;background-color:#5a5854;inset:0}
+.fg-20e5bb0898{position:absolute;align-content:stretch;display:flex;gap:24px;height:22px;align-items:center;justify-content:flex-end;left:calc(50% + 545px);overflow:clip;top:50%;width:122px;transform:translateX(-50%) translateY(-50%)}
+.fg-b2a182ecf4{position:relative;flex-shrink:0;width:20px;height:20px}
+.fg-fceb263d95{position:absolute;inset:-5%}
+.fg-acc3667e96{display:block;max-width:none;width:100%;height:100%}
+.fg-87bdf9335c{height:22px;overflow:clip;position:relative;flex-shrink:0;width:28px}
+.fg-8c682f6d1c{position:absolute;height:22px;left:-1px;top:0;width:21px}
+.fg-8faf267d30{position:absolute;display:block;inset:0;max-width:none;width:100%;height:100%}
+.fg-e23f1f8aa4{word-break:break-word;position:absolute;font-family:'Montserrat',serif;font-weight:500;line-height:normal;left:21px;font-size:11px;color:white;top:11px;white-space:nowrap}
+.fg-54697542f7{height:22px;position:relative;flex-shrink:0;width:20px}
+.fg-520362d7a3{position:absolute;height:48px;left:calc(50% - 591px);top:50%;width:94px;transform:translateX(-50%) translateY(-50%)}
+.fg-ef93e183c4{position:absolute;aspect-ratio:545.2431030273438 / 542.307373046875;left:0;right:0;top:0}
+.fg-058c14729e{word-break:break-word;position:absolute;font-family:'Bona Nova SC',serif;inset:83.04% 8.82% 0 8.82%;line-height:normal;font-style:normal;color:#e1dad2;font-size:24px;text-align:center}
+.fg-650bbbbdf2{word-break:break-word;position:absolute;font-family:'Bona Nova SC',serif;inset:83.04% 8.82% 0 8.82%;line-height:normal;font-style:normal;color:#9a7f62;font-size:48px;text-align:left;white-space:nowrap}
+.fg-ea766dc8d6{position:absolute;aspect-ratio:414.0038146972656 / 492.7857971191406;left:0;right:3.74%;top:0}
+.fg-2aee034af5{position:absolute;inset:0 3.23% 0.07% 3.01%}
+.fg-bd544781bc{word-break:break-word;position:absolute;font-family:'Bona Nova SC',serif;inset:83.04% 0 0 0.93%;line-height:normal;font-style:normal;color:#e1dad2;font-size:24px;text-align:center}
+.fg-cf3095c6d9{word-break:break-word;position:absolute;font-family:'Bona Nova SC',serif;inset:83.04% 0 0 0.93%;line-height:normal;font-style:normal;color:#9a7f62;font-size:48px;text-align:left;white-space:nowrap}
+.fg-f8775d8a03{position:absolute;aspect-ratio:1024 / 1024;left:0;overflow:clip;right:0;top:0}
+.fg-45a735e5c5{position:absolute;inset:14.8% 4% 15.03% 4%}
+.fg-5d49f59098{word-break:break-word;position:absolute;font-family:'Bona Nova SC',serif;inset:83.04% 7.2% 0 7.2%;line-height:normal;font-style:normal;color:#e1dad2;font-size:24px;text-align:center}
+.fg-0f57f1dbc5{word-break:break-word;position:absolute;font-family:'Bona Nova SC',serif;inset:83.04% 7.2% 0 7.2%;line-height:normal;font-style:normal;color:#9a7f62;font-size:48px;text-align:left;white-space:nowrap}
+.fg-9abbfb55e0{position:absolute;inset:-5.68% -4.84%}
+.fg-ece42cd16d{position:absolute;align-content:stretch;display:flex;inset:0 52.5% 89.09% 0;align-items:flex-end;justify-content:space-between;overflow:clip}
+.fg-6055b7f417{word-break:break-word;font-family:'Bona Nova SC',serif;column-gap:12px;row-gap:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(1,minmax(0,1fr));height:61px;line-height:1.05;font-style:normal;overflow:clip;position:relative;flex-shrink:0;width:627px;white-space:nowrap}
+.fg-2bb4d44fc7{justify-self:center;position:relative;align-self:center;flex-shrink:0;color:#cc9723;font-size:48px}
+.fg-a661a4a735{justify-self:center;position:relative;align-self:center;flex-shrink:0;color:#e1dad2;font-size:24px}
+.fg-f28c149761{border-color:#8d6b3d;border-bottom-width:1px;border-style:solid;align-content:stretch;cursor:pointer;display:flex;gap:16px;align-items:center;overflow:clip;padding-bottom:8px;position:relative;flex-shrink:0}
+.fg-1970f31694{word-break:break-word;font-family:'Inter',serif;font-weight:400;line-height:normal;font-style:normal;position:relative;flex-shrink:0;color:#30271f;font-size:11px;text-align:left;letter-spacing:1.1px;white-space:nowrap}
+.fg-58d29b27c0{position:relative;flex-shrink:0;width:18px;height:18px}
+.fg-fe37f2bef6{position:absolute;height:466px;left:0;top:93px;width:1563px}
+.fg-86ee2c9104{position:absolute;align-content:stretch;display:flex;flex-direction:column;height:466px;align-items:flex-start;left:0;overflow:clip;top:0;width:382.5px}
+.fg-8ab0f8a54f{align-content:stretch;display:flex;flex-direction:column;gap:16px;height:348px;align-items:flex-start;overflow:clip;padding:16px;position:relative;flex-shrink:0;width:100%}
+.fg-f60a004058{position:absolute;left:0;width:313px;height:313px;top:0}
+.fg-71eecc63f8{position:absolute;inset:0;max-width:none;object-fit:contain;pointer-events:none;width:100%;height:100%}
+.fg-2be1b2270e{align-content:stretch;display:flex;align-items:flex-start;justify-content:space-between;overflow:clip;position:relative;flex-shrink:0;width:100%}
+.fg-d253b4b5b6{word-break:break-word;font-family:'Inter',serif;font-weight:400;line-height:normal;font-style:normal;position:relative;flex-shrink:0;color:#8d6b3d;font-size:9px;letter-spacing:0.72px;white-space:nowrap}
+.fg-87f65ec773{overflow:clip;position:relative;flex-shrink:0;width:18px;height:18px}
+.fg-e648a072ba{position:absolute;display:block;cursor:pointer;height:13.196px;left:calc(50% + 0.25px);top:calc(50% - 0.4px);width:15.5px;transform:translateX(-50%) translateY(-50%)}
+.fg-2fafe1764a{align-content:stretch;display:flex;flex-direction:column;gap:9px;align-items:flex-start;overflow:clip;padding-top:20px;position:relative;flex-shrink:0;width:100%}
+.fg-ba4da23075{word-break:break-word;font-family:'Bona Nova SC',serif;line-height:normal;min-width:100%;font-style:normal;position:relative;flex-shrink:0;color:#9a7f62;font-size:25px;width:min-content}
+.fg-641d21ceac{word-break:break-word;font-family:'Montserrat',serif;font-weight:400;line-height:normal;min-width:100%;position:relative;flex-shrink:0;color:#776c60;font-size:11px;width:min-content}
+.fg-870e25773d{word-break:break-word;align-content:stretch;display:flex;gap:10px;align-items:center;line-height:normal;font-style:normal;overflow:clip;position:relative;flex-shrink:0;white-space:nowrap}
+.fg-48f2ccf0c3{font-family:'Inter',serif;font-weight:500;position:relative;flex-shrink:0;color:#8d6b3d;font-size:13px}
+.fg-b7a6663f92{text-decoration-skip-ink:none;text-underline-position:from-font;text-decoration-thickness:from-font;text-decoration-style:solid;font-family:'Inter',serif;font-weight:400;text-decoration:line-through;position:relative;flex-shrink:0;color:#776c60;font-size:12px}
+.fg-ac1a2afa0e{align-content:stretch;display:flex;gap:7px;align-items:center;overflow:clip;position:relative;flex-shrink:0}
+.fg-cd40c7ac98{background-color:#896133;position:relative;border-radius:100px;flex-shrink:0;width:12px;height:12px}
+.fg-132961d59b{word-break:break-word;font-family:'Montserrat',serif;font-weight:400;line-height:normal;position:relative;flex-shrink:0;color:#776c60;font-size:10px;white-space:nowrap}
+.fg-48b9ad25da{position:absolute;align-content:stretch;display:flex;flex-direction:column;height:466px;align-items:flex-start;left:383px;overflow:clip;top:0;width:382.5px}
+.fg-e58f4f5cb4{position:absolute;align-content:stretch;display:flex;flex-direction:column;height:466px;align-items:flex-start;left:766px;overflow:clip;top:0;width:382.5px}
+.fg-b8d3866c05{position:absolute;align-content:stretch;display:flex;flex-direction:column;height:466px;align-items:flex-start;left:1149px;overflow:clip;top:0;width:382.5px}
+.fg-fc8ebc1c25{position:absolute;align-content:stretch;display:flex;flex-direction:column;height:466px;align-items:flex-start;left:1532px;overflow:clip;top:0;width:382.5px}
+.fg-a98459c44f{position:absolute;align-content:stretch;display:flex;flex-direction:column;height:466px;align-items:flex-start;left:1915px;overflow:clip;top:0;width:382.5px}
+.fg-2a97f7d777{position:absolute;align-content:stretch;display:flex;flex-direction:column;height:466px;align-items:flex-start;left:2298px;overflow:clip;top:0;width:382.5px}
+.fg-7589b83182{position:absolute;align-content:stretch;display:flex;flex-direction:column;height:466px;align-items:flex-start;left:2681px;overflow:clip;top:0;width:382.5px}
+.fg-134dea892a{height:186px;overflow:clip;position:relative;flex-shrink:0;width:100%}
+.fg-0e7ffb6815{position:absolute;align-content:stretch;display:flex;flex-direction:column;gap:18px;align-items:flex-start;left:0;overflow:clip;top:0;width:390px}
+.fg-644998605c{word-break:break-word;font-family:'Bona Nova SC',serif;line-height:normal;font-style:normal;position:relative;flex-shrink:0;color:#faf8f3;font-size:48px;letter-spacing:4.8px;white-space:nowrap}
+.fg-606b52cee5{word-break:break-word;font-family:'Montserrat',serif;font-weight:300;line-height:1.9;position:relative;flex-shrink:0;color:#e5ddd1;font-size:12px;width:320px}
+.fg-27f7ef1801{align-content:stretch;display:flex;align-items:flex-start;overflow:clip;position:relative;flex-shrink:0}
+.fg-bab6b520a7{word-break:break-word;position:absolute;align-content:stretch;display:flex;flex-direction:column;gap:16px;height:186px;align-items:flex-start;line-height:normal;left:470px;overflow:clip;color:#fffefb;font-size:11px;top:0;width:260px;white-space:nowrap}
+.fg-e03c6eb41d{font-family:'Montserrat',serif;font-weight:600;position:relative;flex-shrink:0;letter-spacing:1.54px}
+.fg-eaa832f705{font-family:'Montserrat',serif;font-weight:300;position:relative;flex-shrink:0}
+.fg-96709d43d6{word-break:break-word;position:absolute;align-content:stretch;display:flex;flex-direction:column;gap:16px;height:186px;align-items:flex-start;line-height:normal;left:810px;overflow:clip;color:#fffefb;font-size:11px;top:0;width:260px;white-space:nowrap}
+.fg-7fcba6e711{word-break:break-word;position:absolute;align-content:stretch;display:flex;flex-direction:column;gap:16px;height:186px;align-items:flex-start;line-height:normal;left:1150px;overflow:clip;font-size:11px;top:0;width:260px;white-space:nowrap}
+.fg-847b78ecb5{font-family:'Montserrat',serif;font-weight:600;position:relative;flex-shrink:0;color:#faf8f3;letter-spacing:1.54px}
+.fg-10eb844fc9{font-family:'Montserrat',serif;font-weight:300;position:relative;flex-shrink:0;color:#fffefb}
+.fg-cc3a63778b{word-break:break-word;border-color:#67584a;border-style:solid;border-top-width:1px;align-content:stretch;display:flex;align-items:center;justify-content:space-between;line-height:normal;overflow:clip;padding-top:24px;position:relative;flex-shrink:0;width:100%;white-space:nowrap}
+.fg-e2812df712{font-family:'Montserrat',serif;font-weight:300;position:relative;flex-shrink:0;color:#fffefb;font-size:10px}
+.fg-06c4a09a1b{align-content:stretch;display:flex;font-family:'Montserrat',serif;font-weight:300;gap:24px;align-items:flex-start;overflow:clip;position:relative;flex-shrink:0;color:#fffefb;font-size:10px}
+.fg-d452ad70ec{position:relative;flex-shrink:0}
+.fg-bb463e401a{align-content:stretch;display:flex;gap:16px;align-items:center;overflow:clip;position:relative;flex-shrink:0}
+.fg-41341e488d{font-family:'Inter',serif;font-weight:700;font-style:italic;position:relative;flex-shrink:0;color:#faf8f3;font-size:13px}
+.fg-fb583fbe11{background-color:#fffefb;position:relative;width:100%;height:100%}
+.fg-a835839014{position:absolute;background-color:#5a5854;align-content:stretch;display:flex;flex-direction:column;gap:48px;align-items:flex-start;left:0;overflow:clip;padding-bottom:28px;padding-left:155px;padding-right:163px;padding-top:56px;top:2005px;width:1728px}
+.fg-766bba69f7{position:absolute;height:559px;left:156px;top:1380px;width:3280px}
+.fg-b4116ff0a4{position:absolute;height:223px;left:calc(50% + 6.51px);top:943px;width:163.012px;transform:translateX(-50%)}
+.fg-96d6146d6a{position:absolute;height:223px;left:1250px;top:959px;width:139.538px}
+.fg-0e2c1f7367{position:absolute;height:223px;left:314px;top:959px;width:177.357px}
+.fg-33511860a8{position:absolute;height:88px;left:0;top:-2px;width:1728px}
+.fg-4f166b9a1a{height:88px;position:relative;width:1728px}
+.fg-48c852ff6d{height:223px;position:relative;width:177.357px}
+.fg-1619c357e7{display:block;cursor:pointer;height:342px;position:relative;width:272px}
+.fg-b49d05cb4a{height:223px;position:relative;width:139.538px}
+.fg-86540fa402{display:block;cursor:pointer;height:342px;position:relative;width:214px}
+.fg-8fea3d1e4b{height:223px;position:relative;width:163.012px}
+.fg-491fb73a55{display:block;cursor:pointer;height:342px;position:relative;width:250px}
+.fg-6ad1fa88b7{display:block;height:13.196px;position:relative;width:15.5px}
+.fg-96b4e25200{height:559px;position:relative;width:3280px}
+.fg-525658a635{background-color:#5a5854;align-content:stretch;display:flex;flex-direction:column;gap:48px;align-items:flex-start;overflow:clip;padding-bottom:28px;padding-left:155px;padding-right:163px;padding-top:56px;position:relative;width:1728px}
+.fg-03073cf86f{word-break:break-word;position:absolute;font-family:'Bona Nova SC',serif;line-height:1.05;left:0;font-style:normal;color:#cc9723;font-size:48px;top:0;white-space:nowrap}
+.fg-cd9c1a1c50{word-break:break-word;position:absolute;font-family:'Bona Nova SC',serif;line-height:1.05;left:4px;font-style:normal;font-size:36px;color:rgba(115,115,115,0);top:20px;white-space:nowrap}
+.fg-52edcb304b{position:absolute;display:block;cursor:pointer;height:9.562px;left:311px;top:23.44px;width:20px}
+.fg-747424d03a{position:absolute;background-color:#5a5854;align-content:stretch;display:flex;flex-direction:column;gap:48px;align-items:flex-start;left:0;overflow:clip;padding-bottom:28px;padding-left:155px;padding-right:163px;padding-top:56px;top:1825px;width:1728px}
+.fg-9a91e1362d{word-break:break-word;position:absolute;font-family:'Montserrat',serif;font-weight:300;line-height:normal;left:calc(50% - 57px);color:#9a7f62;font-size:20px;top:1761px;white-space:nowrap}
+.fg-0e52aecc58{position:absolute;align-content:stretch;cursor:pointer;display:flex;flex-direction:column;height:466px;align-items:flex-start;left:67px;overflow:clip;top:255px;width:382.5px}
+.fg-2002f16255{word-break:break-word;font-family:'Inter',serif;font-weight:400;line-height:normal;font-style:normal;position:relative;flex-shrink:0;color:#8d6b3d;font-size:9px;text-align:left;letter-spacing:0.72px;white-space:nowrap}
+.fg-1ef0f61499{position:absolute;cursor:pointer;height:13.196px;left:calc(50% + 0.25px);top:calc(50% - 0.4px);width:15.5px;transform:translateX(-50%) translateY(-50%)}
+.fg-fcb54798e2{word-break:break-word;font-family:'Bona Nova SC',serif;line-height:normal;min-width:100%;font-style:normal;position:relative;flex-shrink:0;color:#9a7f62;font-size:25px;text-align:left;width:min-content}
+.fg-968658f333{word-break:break-word;font-family:'Montserrat',serif;font-weight:400;line-height:normal;min-width:100%;position:relative;flex-shrink:0;color:#776c60;font-size:11px;text-align:left;width:min-content}
+.fg-21b7a7d34a{word-break:break-word;align-content:stretch;display:flex;gap:10px;align-items:center;line-height:normal;font-style:normal;overflow:clip;position:relative;flex-shrink:0;text-align:left;white-space:nowrap}
+.fg-54bbc4eade{background-color:#4360ab;position:relative;border-radius:100px;flex-shrink:0;width:12px;height:12px}
+.fg-7d13f23ee1{word-break:break-word;font-family:'Montserrat',serif;font-weight:400;line-height:normal;position:relative;flex-shrink:0;color:#776c60;font-size:10px;text-align:left;white-space:nowrap}
+.fg-b0d74ecc22{position:absolute;align-content:stretch;display:flex;flex-direction:column;height:466px;align-items:flex-start;left:67px;overflow:clip;top:767px;width:382.5px}
+.fg-df1b3f800c{position:absolute;align-content:stretch;display:flex;flex-direction:column;height:466px;align-items:flex-start;left:67px;overflow:clip;top:1279px;width:382.5px}
+.fg-ffee8ca45e{position:absolute;align-content:stretch;display:flex;flex-direction:column;height:466px;align-items:flex-start;left:903px;overflow:clip;top:255px;width:382.5px}
+.fg-509ab37a54{position:absolute;align-content:stretch;display:flex;flex-direction:column;height:466px;align-items:flex-start;left:903px;overflow:clip;top:767px;width:382.5px}
+.fg-e9acf33faf{position:absolute;align-content:stretch;display:flex;flex-direction:column;height:466px;align-items:flex-start;left:903px;overflow:clip;top:1279px;width:382.5px}
+.fg-0675591dc3{position:absolute;align-content:stretch;display:flex;flex-direction:column;height:466px;align-items:flex-start;left:485px;overflow:clip;top:255px;width:382.5px}
+.fg-a7f4426653{position:absolute;align-content:stretch;display:flex;flex-direction:column;height:466px;align-items:flex-start;left:485px;overflow:clip;top:767px;width:382.5px}
+.fg-a654c0c5bb{position:absolute;align-content:stretch;display:flex;flex-direction:column;height:466px;align-items:flex-start;left:485px;overflow:clip;top:1279px;width:382.5px}
+.fg-e2c7c7140c{position:absolute;align-content:stretch;display:flex;flex-direction:column;height:466px;align-items:flex-start;left:1321px;overflow:clip;top:255px;width:382.5px}
+.fg-d1da3b2df8{position:absolute;align-content:stretch;display:flex;flex-direction:column;height:466px;align-items:flex-start;left:1321px;overflow:clip;top:767px;width:382.5px}
+.fg-12943a1140{position:absolute;align-content:stretch;display:flex;flex-direction:column;height:466px;align-items:flex-start;left:1321px;overflow:clip;top:1279px;width:382.5px}
+.fg-be3f3ad1ea{position:absolute;height:58px;left:67px;top:175px;width:331px}
+.fg-24ecc3c564{position:absolute;height:88px;left:0;top:0;width:1728px}
+.fg-a2f02924dc{height:58px;position:relative;width:331px}
+.fg-c9e5dc3e79{word-break:break-word;position:absolute;display:block;cursor:pointer;font-family:'Bona Nova SC',serif;line-height:0;left:4px;font-style:normal;color:#737373;font-size:36px;text-align:left;top:50px;white-space:nowrap}
+.fg-616a1d7f3c{line-height:1.05}
+.fg-87bfecbc4d{word-break:break-word;position:absolute;display:block;cursor:pointer;font-family:'Bona Nova SC',serif;line-height:0;left:4px;font-style:normal;color:#737373;font-size:36px;text-align:left;top:94px;white-space:nowrap}
+.fg-fe753beb55{position:absolute;height:9.562px;left:311px;top:23.44px;width:20px}
+.fg-51aed6f216{word-break:break-word;position:absolute;font-family:'Bona Nova SC',serif;line-height:1.05;left:4px;font-style:normal;font-size:36px;color:rgba(115,115,115,0);top:17px;white-space:nowrap}
+.fg-ea3f70452d{word-break:break-word;position:absolute;font-family:'Bona Nova SC',serif;line-height:1.05;left:4px;font-style:normal;font-size:36px;color:rgba(115,115,115,0);top:26px;white-space:nowrap}
+.fg-ae19818970{position:absolute;align-content:stretch;display:flex;flex-direction:column;height:466px;align-items:flex-start;left:67px;overflow:clip;top:255px;width:382.5px}
+.fg-7a6a5014d5{position:absolute;height:88px;left:66px;top:164px;width:331px}
+.fg-013df7be31{height:88px;position:relative;width:331px}
+.fg-28673a89db{position:absolute;inset:22.58% 67.47% 22.49% 8.43%}
+.fg-bc1604dc90{position:absolute;inset:-4.36% -3.71%}
+.fg-010f54d473{word-break:break-word;position:absolute;font-family:'Montserrat',serif;font-weight:500;inset:32.26% 7.23% 35.48% 37.35%;line-height:normal;color:#9a7f62;font-size:16px;text-align:left}
+.fg-68b2bde790{position:absolute;height:360px;left:0;top:0;width:300px}
+.fg-fb97e384f1{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.fg-f461c0c14f{position:absolute;height:100%;left:-14.82%;max-width:none;top:-0.09%;width:120%}
+.fg-02f72a6c23{position:absolute;height:360px;left:340px;top:0;width:300px}
+.fg-6296272086{position:absolute;inset:0;max-width:none;object-fit:cover;pointer-events:none;width:100%;height:100%}
+.fg-4c76161918{position:absolute;height:360px;left:680px;top:0;width:300px}
+.fg-6680771f23{position:absolute;height:111.11%;left:0;max-width:none;top:-2.74%;width:100%}
+.fg-17e5f0d358{position:absolute;height:360px;left:1020px;top:0;width:300px}
+.fg-46da7a860f{position:absolute;height:111.11%;left:0;max-width:none;top:-2.34%;width:100%}
+.fg-b001fd20eb{position:absolute;height:360px;left:1360px;top:0;width:300px}
+.fg-36cf53011b{position:absolute;height:111.11%;left:-0.04%;max-width:none;top:0.1%;width:100%}
+.fg-aa5131bd94{position:absolute;height:360px;left:1700px;top:0;width:300px}
+.fg-3a01849281{position:absolute;height:111.11%;left:-0.15%;max-width:none;top:0.13%;width:100%}
+.fg-6fcd29eba4{word-break:break-word;position:absolute;display:contents;font-family:'Bona Nova SC',serif;line-height:normal;left:0;font-style:normal;color:#9a7f62;top:318px;white-space:nowrap}
+.fg-ebb864a0b1{position:absolute;left:0;font-size:128px;top:318px}
+.fg-3419cc45e5{position:absolute;left:0;font-size:64px;top:455px}
+.fg-a72c22e597{word-break:break-word;position:absolute;font-family:'Montserrat',serif;font-weight:400;line-height:normal;left:0;color:#776c60;font-size:40px;top:541px;white-space:nowrap}
+.fg-599a2ce1b2{word-break:break-word;position:absolute;column-gap:10px;row-gap:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(1,fit-content(100%));line-height:normal;left:0;overflow:clip;font-size:36px;top:599px;width:200px;white-space:nowrap}
+.fg-b7125f716d{font-family:'Montserrat',serif;font-weight:500;justify-self:start;position:relative;align-self:flex-start;flex-shrink:0;color:#d6ad52}
+.fg-72a25f5bed{text-decoration-skip-ink:none;text-underline-position:from-font;text-decoration-thickness:from-font;text-decoration-style:solid;font-family:'Montserrat',serif;font-weight:400;justify-self:start;text-decoration:line-through;position:relative;align-self:flex-start;flex-shrink:0;color:#776c60}
+.fg-6ea0bbc8f2{position:absolute;column-gap:7px;row-gap:7px;display:grid;grid-template-columns:  minmax(0,1fr) minmax(0,3fr);grid-template-rows:repeat(1,fit-content(100%));left:0;overflow:clip;top:652px;width:105px}
+.fg-4f1a5a236f{background-color:#4360ab;position:relative;border-radius:100px;align-self:center;flex-shrink:0;width:24px;height:24px}
+.fg-5532f145f0{word-break:break-word;font-family:'Montserrat',serif;font-weight:400;justify-self:start;line-height:normal;position:relative;align-self:flex-start;flex-shrink:0;color:#776c60;font-size:32px;width:97px}
+.fg-0577955303{position:absolute;height:360px;left:0;top:948px;width:1437px}
+.fg-a92b0e4130{position:absolute;left:560px;width:318px;height:318px;top:0}
+.fg-0129bc2e8d{position:absolute;left:50%;width:318px;height:318px;top:0;transform:translateX(-50%)}
+.fg-61404528d1{position:absolute;align-content:stretch;display:flex;flex-direction:column;align-items:center;left:calc(50% - 104px);top:714px;width:1295px;transform:translateX(-50%)}
+.fg-b5f7f2d145{filter:blur(3.5px);height:185px;overflow:clip;position:relative;flex-shrink:0;width:100%}
+.fg-99d835c349{word-break:break-word;position:absolute;font-family:'Montserrat',serif;font-weight:400;height:216px;line-height:0;left:0;color:#9a7f62;font-size:0px;top:0;width:1195px;white-space:pre-wrap}
+.fg-eb8ba23390{font-family:'Montserrat',serif;font-weight:700;line-height:normal;margin-bottom:0;font-size:16px}
+.fg-7f88e8c535{margin-bottom:0;font-size:16px}
+.fg-32bd4c7660{line-height:normal}
+.fg-8b4973893d{word-break:break-word;font-family:'Montserrat',serif;font-weight:700;line-height:normal}
+.fg-f90a38ff8c{line-height:normal;margin-bottom:0;font-size:16px}
+.fg-3c273dba72{line-height:normal;color:#9a7f62}
+.fg-df754f77bd{font-size:16px}
+.fg-9aa1ff662b{word-break:break-word;font-family:'Montserrat',serif;font-weight:400;font-style:italic;line-height:normal}
+.fg-4f957d9675{cursor:pointer;grid-template-columns:max-content;grid-template-rows:max-content;display:inline-grid;line-height:0;place-items:start;position:relative;flex-shrink:0}
+.fg-dbc4629d28{word-break:break-word;grid-column:1;font-family:'Montserrat',serif;font-weight:300;line-height:normal;margin-left:0;margin-top:0;position:relative;grid-row:1;color:#737373;font-size:16px;white-space:nowrap}
+.fg-1f80157e3b{grid-column:1;height:4px;margin-left:41px;margin-top:19px;position:relative;grid-row:1;width:9px}
+.fg-85ec9f1340{grid-column:1;height:4px;margin-left:41px;margin-top:22px;position:relative;grid-row:1;width:9px}
+.fg-b2de70bee8{position:absolute;background-color:#5a5854;align-content:stretch;display:flex;flex-direction:column;gap:48px;align-items:flex-start;left:-3px;overflow:clip;padding-bottom:28px;padding-left:155px;padding-right:163px;padding-top:56px;top:1776px;width:1728px}
+.fg-ecce3e2e75{position:absolute;height:1041px;left:0;top:0;width:1728px}
+.fg-625012ab33{position:absolute;height:705px;left:0;top:336px;width:1728px;background-image:linear-gradient(to bottom,rgba(255,255,255,0) ,88.462%)}
+.fg-f959fd0ff3{position:absolute;height:1328px;left:198px;top:428px;width:1527px}
+.fg-30affa57bd{position:absolute;display:block;cursor:pointer;height:62.697px;left:1483px;top:886px;width:167.908px}
+.fg-fd54e7d619{position:absolute;display:contents;left:1509px;top:852px}
+.fg-39595015d2{position:absolute;height:0;left:1530px;top:880px;width:88px}
+.fg-f461738a4f{position:absolute;inset:-1.5px 0 0 0}
+.fg-0a1176c51d{word-break:break-word;position:absolute;font-family:'Montserrat',serif;font-weight:400;line-height:normal;left:1569px;color:#9a7f62;font-size:24px;top:852px;white-space:nowrap}
+.fg-0c8dac6eb8{position:absolute;height:1px;left:1509px;top:867px;width:15px}
+.fg-96608ccf7a{position:absolute;height:11.055px;left:1623px;top:864px;width:11px}
+.fg-253911dc5d{position:absolute;height:1115px;left:0;overflow:clip;top:0;width:276px}
+.fg-c78bfbf14c{position:absolute;height:1115px;left:0;top:0;width:0;background-image:linear-gradient(to left,rgba(217,217,217,0) ,#737373)}
+.fg-20e84e2c8f{position:absolute;align-content:stretch;display:flex;flex-direction:column;gap:30px;height:1065px;align-items:center;left:calc(50% - 199.5px);top:50px;width:117px;transform:translateX(-50%)}
+.fg-498f61b096{height:116px;position:relative;flex-shrink:0;width:144.573px}
+.fg-f79683f013{position:absolute;display:contents;left:7px;top:1114.09px}
+.fg-372465c326{position:absolute;height:0;left:7px;top:1114.09px;width:165px}
+.fg-072c5f46b2{word-break:break-word;position:absolute;font-family:'Montserrat',serif;font-weight:300;height:0;line-height:normal;left:42px;color:#9a7f62;font-size:9px;top:1114.09px;width:96px}
+.fg-068ad41524{position:absolute;display:contents;cursor:pointer;height:165px;left:0;top:463px;width:22px}
+.fg-7fedb07417{position:absolute;display:flex;height:165px;align-items:center;justify-content:center;left:0;top:463px;width:22px}
+.fg-854fb15a0f{flex:none;transform:rotate(90deg)}
+.fg-995920bdf0{height:22px;position:relative;width:165px}
+.fg-405ba4c783{word-break:break-word;position:absolute;font-family:'Montserrat',serif;font-weight:400;line-height:normal;left:10.5px;color:#fffefb;font-size:11px;text-align:center;top:520px;width:11px;transform:translateX(-50%)}
+.fg-8079770d69{display:block;height:62.697px;position:relative;width:167.908px}
+.fg-9e5079a513{height:360px;position:relative;width:1437px}
+.fg-9cc47b2e1d{height:1328px;position:relative;width:1527px}
