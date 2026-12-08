@@ -1,0 +1,15 @@
+@import './generated.css';
+@font-face{font-family:'Montserrat Account';src:url('/assets/fonts/Montserrat-variable.ttf') format('truetype');font-weight:100 900;font-display:swap}
+.account-design{font-family:'Montserrat Account',sans-serif;line-height:1.5}
+.account-design *{box-sizing:border-box;border-width:0;border-style:solid}
+.account-design a{color:inherit;text-decoration:none;cursor:pointer}
+.account-design p{margin:0}
+.account-design.account-header{position:absolute;left:0;top:0;width:1728px;height:66px;z-index:20}
+.account-base,.account-surface{position:absolute;inset:0}
+.account-base [data-name="English profile content"]{display:none}
+.account-design .account-surface>div{background:transparent}
+.account-surface>div>[data-name="roller-left"],.account-surface>div>[data-name="roller-right"],.account-surface>div>[data-name="paper"]>[data-name="paper"]{visibility:hidden}
+.account-design input{border:0;background:transparent;padding:0;min-width:0;font:inherit;color:inherit;outline-offset:2px}
+.account-design [data-avatar]{outline:none}
+.account-avatar-hover{position:absolute;inset:0;transition:opacity 200ms cubic-bezier(0,0,0.58,1)}
+@media(prefers-reduced-motion:reduce){.account-avatar-hover{transition-duration:0s}}

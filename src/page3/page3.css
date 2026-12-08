@@ -1,0 +1,30 @@
+@font-face{font-family:'Montserrat Page3';src:url('/assets/fonts/Montserrat-variable.ttf') format('truetype');font-weight:100 900;font-style:normal;font-display:swap}
+@font-face{font-family:'Inter Page3';src:url('/assets/fonts/Inter-italic-variable.ttf') format('truetype');font-weight:100 900;font-style:italic;font-display:swap}
+body.page3-body{overflow:auto}
+.page3{font-family:'Montserrat Page3',sans-serif;color:#393831;line-height:1.5}
+.page3 *{box-sizing:border-box;border-width:0;border-style:solid}
+.page3 p{margin:0}
+.page3 a{color:inherit;text-decoration:none}
+.page3 button{text-align:inherit}
+.page3-spacer{position:relative;margin:0 auto}
+.page3-artboard{position:relative;transform-origin:top left;overflow:hidden;background:#fffefb}
+.page3 input,.page3 textarea{padding:0;border:0;background:transparent;color:inherit;resize:none;outline-offset:2px}
+.page3 [data-name="header"] [data-name="little gems"]{cursor:pointer}
+.page3 [data-name="header"]{z-index:2}
+.page3[data-delivery="express"] [data-node-id="2043:705"] [data-name="Selected background"],
+.page3[data-delivery="express"] [data-node-id="2043:705"] [data-name="Selected"],
+.page3[data-delivery="standard"] [data-node-id="2043:712"] [data-name="Selected background"],
+.page3[data-delivery="standard"] [data-node-id="2043:712"] [data-name="Selected"],
+.page3[data-payment="cash"] [data-node-id="2043:722"] [data-name="Selected background"],
+.page3[data-payment="cash"] [data-node-id="2043:722"] [data-name="Selected"],
+.page3[data-payment="card"] [data-node-id="2043:728"] [data-name="Selected background"],
+.page3[data-payment="card"] [data-node-id="2043:728"] [data-name="Selected"]{visibility:hidden}
+.page3[data-tick-one="false"] [data-node-id="2093:1704"] img,
+.page3[data-tick-two="false"] [data-node-id="2093:1728"] img{visibility:hidden}
+.page3[data-tick-one="false"] [data-node-id="2093:1704"]:after,
+.page3[data-tick-two="false"] [data-node-id="2093:1728"]:after{content:'';position:absolute;inset:4px;border:1px solid #9a7f62;border-radius:2px}
+
+.page3 input::placeholder{color:inherit;opacity:1}
+
+.page3 .checkout-address{line-height:1.5;height:48px}
+.page3 [class^="u3-"][data-name="Footer links"]{line-height:13px}

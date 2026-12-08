@@ -1,0 +1,6 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="tick">
+<circle id="Selected radio" cx="10" cy="10" r="9.5" stroke="#77624B"/>
+<circle id="Selected radio center" cx="10" cy="9.625" r="5" fill="#77624B"/>
+</g>
+</svg>
