@@ -37,11 +37,11 @@ export interface ProductRepository {
 /** Same-origin /api is the default. SQL credentials never belong in the browser. */
 export function createApiProductRepository(baseUrl: string): ProductRepository {
   const base = baseUrl.replace(/\/$/, "");
-  async function request<T>(path: string): Promise<T> {
+  async function request<T>(path: string, missingIsNull = false): Promise<T> {
     const response = await fetch(base + path, {
       headers: { Accept: "application/json" },
     });
-    if (response.status === 404) return null as T;
+    if (response.status === 404 && missingIsNull) return null as T;
     if (!response.ok)
       throw new Error(`Product API returned ${response.status}`);
     return response.json() as Promise<T>;
@@ -54,7 +54,10 @@ export function createApiProductRepository(baseUrl: string): ProductRepository {
       return request<Product[]>("/products" + (query.size ? "?" + query : ""));
     },
     getBySlug(slug) {
-      return request<Product>("/products/" + encodeURIComponent(slug));
+      return request<Product | null>(
+        "/products/" + encodeURIComponent(slug),
+        true,
+      );
     },
   };
 }

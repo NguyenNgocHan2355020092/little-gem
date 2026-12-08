@@ -1,5 +1,5 @@
 import { formatMoney, addToCart } from "../commerce/api";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Header, Footer } from "./Chrome";
 import { ProductStory } from "./ProductStory";
 import { ProductGallery } from "./ProductGallery";
@@ -15,6 +15,10 @@ export default function ProductDetail({
 }) {
   const [cartAdded, setCartAdded] = useState(false);
   const [quantity, setQuantity] = useState(1);
+  useEffect(() => {
+    setQuantity(1);
+    setCartAdded(false);
+  }, [product.id]);
   return (
     <div
       className="page2-detail"
@@ -87,7 +91,6 @@ export default function ProductDetail({
         </div>
         <button
           className="fg-30affa57bd"
-          aria-pressed={cartAdded}
           disabled={!product.stockQuantity}
           onClick={() => {
             addToCart(product.id, quantity);

@@ -49,8 +49,7 @@ export function ProductCard({
           <p className="fg-d253b4b5b6">{product.badge || ""}</p>
           <button
             className="page2-card-cart"
-            aria-label={`${added ? "Remove" : "Add"} ${product.name} ${added ? "from" : "to"} cart`}
-            aria-pressed={added}
+            aria-label={`Thêm ${product.name} vào giỏ`}
             disabled={!product.stockQuantity}
             onClick={() => {
               addToCart(product.id);

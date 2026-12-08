@@ -175,7 +175,15 @@ function Products() {
                     {formatMoney(row.salePrice ?? row.listPrice, row.currency)}
                   </td>
                   <td>{row.stockQuantity}</td>
-                  <td>{row.status}</td>
+                  <td>
+                    {(
+                      {
+                        draft: "Nháp",
+                        active: "Đang bán",
+                        archived: "Ngừng bán",
+                      } as Record<string, string>
+                    )[row.status] || row.status}
+                  </td>
                   <td>
                     <button
                       disabled={busy}
@@ -303,7 +311,19 @@ function Products() {
                 onChange={(e) => field("element", e.target.value)}
               >
                 {["kim", "moc", "thuy", "hoa", "tho"].map((v) => (
-                  <option key={v}>{v}</option>
+                  <option key={v} value={v}>
+                    {
+                      (
+                        {
+                          kim: "Kim",
+                          moc: "Mộc",
+                          thuy: "Thủy",
+                          hoa: "Hỏa",
+                          tho: "Thổ",
+                        } as Record<string, string>
+                      )[v]
+                    }
+                  </option>
                 ))}
               </select>
             </label>
@@ -640,7 +660,17 @@ function Accounts() {
                 <br />
                 {r.email}
               </td>
-              <td>{r.role}</td>
+              <td>
+                {
+                  (
+                    {
+                      owner: "Chủ cửa hàng",
+                      seller: "Nhân viên bán hàng",
+                      customer: "Khách hàng",
+                    } as Record<string, string>
+                  )[r.role]
+                }
+              </td>
               <td>
                 {r.deletedAt ? (
                   <strong className="deleted">Tài khoản đã xóa</strong>
@@ -898,7 +928,15 @@ function Statistics() {
                 <tr key={r.id}>
                   <td>{r.name}</td>
                   <td>{r.quantity}</td>
-                  <td>{r.status}</td>
+                  <td>
+                    {(
+                      {
+                        draft: "Nháp",
+                        active: "Đang bán",
+                        archived: "Ngừng bán",
+                      } as Record<string, string>
+                    )[r.status] || r.status}
+                  </td>
                 </tr>
               ))}
             </tbody>

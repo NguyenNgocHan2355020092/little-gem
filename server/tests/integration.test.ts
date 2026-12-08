@@ -164,8 +164,20 @@ test(
         requestKey: randomUUID(),
         version: row.version,
       };
-      await post(seller, `/admin/products/${p.id}/stock`, stock).expect(200);
-      await post(seller, `/admin/products/${p.id}/stock`, stock).expect(200);
+      await post(seller, `/admin/products/${p.id}/stock`, stock).expect((r) =>
+        assert.equal(
+          r.status,
+          200,
+          JSON.stringify({ body: r.body, version: row.version }),
+        ),
+      );
+      await post(seller, `/admin/products/${p.id}/stock`, stock).expect((r) =>
+        assert.equal(
+          r.status,
+          200,
+          JSON.stringify({ body: r.body, version: row.version }),
+        ),
+      );
       const catalog = (
         await buyer.get("/api/products?collection=bestSelling").expect(200)
       ).body;
