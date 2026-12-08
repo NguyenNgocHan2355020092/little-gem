@@ -1,3 +1,5 @@
+> Backend, quản trị và đặt hàng COD: xem [hướng dẫn bằng tiếng Việt](docs/BACKEND_ADMIN_VI.md). Các phần mô tả prototype bên dưới là bối cảnh phiên bản trước.
+
 # Little Gem
 
 React + Vite + TypeScript + Motion for React implementation of the Little Gem

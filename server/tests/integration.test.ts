@@ -85,17 +85,29 @@ test(
         agent
           .post("/api" + url)
           .set("X-Little-Gem", "1")
-          .send(body);
+          .send(body)
+          .on("response", (res: any) => {
+            if (res.status >= 400)
+              console.log("API test response", res.status, res.body);
+          });
       const patch = (agent: any, url: string, body: any) =>
         agent
           .patch("/api" + url)
           .set("X-Little-Gem", "1")
-          .send(body);
+          .send(body)
+          .on("response", (res: any) => {
+            if (res.status >= 400)
+              console.log("API test response", res.status, res.body);
+          });
       const put = (agent: any, url: string, body: any) =>
         agent
           .put("/api" + url)
           .set("X-Little-Gem", "1")
-          .send(body);
+          .send(body)
+          .on("response", (res: any) => {
+            if (res.status >= 400)
+              console.log("API test response", res.status, res.body);
+          });
       await post(owner, "/auth/login", {
         email: "owner@example.test",
         password: "Integration!12345",

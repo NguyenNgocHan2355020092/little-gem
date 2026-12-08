@@ -36,7 +36,7 @@ orders.get(
       (
         await query(
           await database(),
-          `SELECT RegionId id,RegionName name,Fee fee,IsActive active,CONVERT(varchar(16),RowVersion,2) version FROM dbo.ShippingRegions ORDER BY RegionName`,
+          `SELECT RegionId id,RegionName name,Fee fee,IsActive active,CONVERT(varchar(16),CONVERT(binary(8),RowVersion),2) version FROM dbo.ShippingRegions ORDER BY RegionName`,
         )
       ).recordset,
     ),
@@ -240,7 +240,7 @@ orders.get("/orders", authenticate, async (req, res) =>
     (
       await query(
         await database(),
-        `SELECT CONVERT(varchar(20),OrderId) id,OrderNumber number,OrderStatus status,TotalAmount total,Currency currency,CreatedAt createdAt,CONVERT(varchar(16),RowVersion,2) version FROM dbo.Orders WHERE CustomerId=@id ORDER BY OrderId DESC`,
+        `SELECT CONVERT(varchar(20),OrderId) id,OrderNumber number,OrderStatus status,TotalAmount total,Currency currency,CreatedAt createdAt,CONVERT(varchar(16),CONVERT(binary(8),RowVersion),2) version FROM dbo.Orders WHERE CustomerId=@id ORDER BY OrderId DESC`,
         { id: req.user!.id },
       )
     ).recordset,
@@ -255,7 +255,7 @@ orders.get(
       (
         await query(
           await database(),
-          `SELECT CONVERT(varchar(20),o.OrderId) id,o.OrderNumber number,o.OrderStatus status,o.CustomerName customer,o.TotalAmount total,o.Currency currency,o.CreatedAt createdAt,CONVERT(varchar(16),o.RowVersion,2) version,(SELECT TOP(1) p.PaymentStatus FROM dbo.Payments p WHERE p.OrderId=o.OrderId ORDER BY p.PaymentId DESC) paymentStatus FROM dbo.Orders o ORDER BY o.OrderId DESC`,
+          `SELECT CONVERT(varchar(20),o.OrderId) id,o.OrderNumber number,o.OrderStatus status,o.CustomerName customer,o.TotalAmount total,o.Currency currency,o.CreatedAt createdAt,CONVERT(varchar(16),CONVERT(binary(8),o.RowVersion),2) version,(SELECT TOP(1) p.PaymentStatus FROM dbo.Payments p WHERE p.OrderId=o.OrderId ORDER BY p.PaymentId DESC) paymentStatus FROM dbo.Orders o ORDER BY o.OrderId DESC`,
         )
       ).recordset,
     ),
@@ -266,7 +266,7 @@ orders.get("/orders/:id", authenticate, async (req, res) => {
   const row = (
     await query(
       db,
-      `SELECT CONVERT(varchar(20),OrderId) id,OrderNumber number,OrderStatus status,RecipientName recipient,RecipientPhone phone,AddressLine1 address,City ward,Region region,Subtotal subtotal,ShippingAmount shipping,TotalAmount total,Currency currency,CustomerNote note,CreatedAt createdAt,CONVERT(varchar(16),RowVersion,2) version FROM dbo.Orders WHERE OrderId=@id AND (CustomerId=@customer OR @staff=1)`,
+      `SELECT CONVERT(varchar(20),OrderId) id,OrderNumber number,OrderStatus status,RecipientName recipient,RecipientPhone phone,AddressLine1 address,City ward,Region region,Subtotal subtotal,ShippingAmount shipping,TotalAmount total,Currency currency,CustomerNote note,CreatedAt createdAt,CONVERT(varchar(16),CONVERT(binary(8),RowVersion),2) version FROM dbo.Orders WHERE OrderId=@id AND (CustomerId=@customer OR @staff=1)`,
       {
         id: orderId,
         customer: req.user!.id,
@@ -323,7 +323,7 @@ orders.patch("/orders/:id/status", authenticate, async (req, res) => {
     const row = (
       await query(
         db,
-        `SELECT OrderStatus status,CONVERT(varchar(20),CustomerId) customer,CONVERT(varchar(16),RowVersion,2) version,Currency currency FROM dbo.Orders WITH (UPDLOCK,HOLDLOCK) WHERE OrderId=@id`,
+        `SELECT OrderStatus status,CONVERT(varchar(20),CustomerId) customer,CONVERT(varchar(16),CONVERT(binary(8),RowVersion),2) version,Currency currency FROM dbo.Orders WITH (UPDLOCK,HOLDLOCK) WHERE OrderId=@id`,
         { id: orderId },
       )
     ).recordset[0];

@@ -112,7 +112,7 @@ export function Footer({ className }: { className?: string }) {
             COD
           </p>
           <p className="fg-e2812df712" data-node-id="159:2415">
-            
+
           </p>
         </div>
       </div>

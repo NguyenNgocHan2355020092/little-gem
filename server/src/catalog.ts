@@ -96,7 +96,7 @@ catalog.get("/admin/products", async (_req, res) =>
     (
       await query(
         await database(),
-        `SELECT CONVERT(varchar(20),ProductId) id,ProductCode code,Slug slug,DisplayName name,PhoneticName phoneticName,CategoryCode category,ElementCode element,Material material,ListPrice listPrice,SalePrice salePrice,Currency currency,StockQuantity stockQuantity,ProductStatus status,CONVERT(varchar(16),RowVersion,2) version FROM dbo.Products ORDER BY ProductId DESC`,
+        `SELECT CONVERT(varchar(20),ProductId) id,ProductCode code,Slug slug,DisplayName name,PhoneticName phoneticName,CategoryCode category,ElementCode element,Material material,ListPrice listPrice,SalePrice salePrice,Currency currency,StockQuantity stockQuantity,ProductStatus status,CONVERT(varchar(16),CONVERT(binary(8),RowVersion),2) version FROM dbo.Products ORDER BY ProductId DESC`,
       )
     ).recordset,
   ),
@@ -107,7 +107,7 @@ catalog.get("/admin/products/:id", async (req, res) => {
   const row = (
     await query(
       db,
-      `SELECT CONVERT(varchar(20),ProductId) id,ProductCode code,Slug slug,DisplayName name,PhoneticName phoneticName,CategoryCode category,ElementCode element,Material material,ListPrice listPrice,SalePrice salePrice,Currency currency,StockQuantity stockQuantity,ProductStatus status,CONVERT(varchar(16),RowVersion,2) version FROM dbo.Products WHERE ProductId=@id`,
+      `SELECT CONVERT(varchar(20),ProductId) id,ProductCode code,Slug slug,DisplayName name,PhoneticName phoneticName,CategoryCode category,ElementCode element,Material material,ListPrice listPrice,SalePrice salePrice,Currency currency,StockQuantity stockQuantity,ProductStatus status,CONVERT(varchar(16),CONVERT(binary(8),RowVersion),2) version FROM dbo.Products WHERE ProductId=@id`,
       { id: productId },
     )
   ).recordset[0];
