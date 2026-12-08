@@ -42,7 +42,7 @@ function CategoryLink({ category }: { category: typeof categories[number] }) {
 export default function Home() {
   const [collection, setCollection] = useState<ProductCollection>('bestSelling');
   const { products, loading, error } = useProducts({ collection });
-  const cards = import.meta.env.VITE_PRODUCTS_API_BASE_URL ? products : products.filter(product => product.id !== 'chang-qing').slice(0, 8);
+  const cards = products;
   return <div className="page2-home" data-node-id="130:94" data-name="home">
     <Header className="fg-33511860a8" />
     {categories.map(category => <CategoryLink key={category.value} category={category} />)}
