@@ -44,3 +44,10 @@ jobs:
         env:
           RUN_SQL_TESTS: 'true'
           TEST_SQL_PASSWORD: CI-Only-Sql!872634
+      - name: Install browser for UI contract tests
+        run: server/node_modules/.bin/playwright install --with-deps chromium
+      - name: Browser contract tests
+        run: |
+          npm run dev -- --host 127.0.0.1 > /tmp/little-gem-vite.log 2>&1 &
+          curl --retry 10 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:5173/ > /dev/null
+          node server/tests/browser.mjs

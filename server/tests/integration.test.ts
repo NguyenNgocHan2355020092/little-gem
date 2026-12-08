@@ -39,6 +39,7 @@ test(
         "01_schema.sql",
         "02_catalog_views.sql",
         "05_store_backend.sql",
+        "05_store_backend.sql",
       ]) {
         const source = (
           await fs.readFile("../little-gem-database/" + file, "utf8")

@@ -13,8 +13,9 @@ IF EXISTS (SELECT 1 FROM dbo.SchemaVersions WHERE VersionNumber = 2) RETURN;
 BEGIN TRY
  BEGIN TRANSACTION;
  ALTER TABLE dbo.Customers ADD AccountRole varchar(10) NOT NULL CONSTRAINT DF_Customers_Role DEFAULT 'customer', DeletedAt datetime2(3) NULL;
- ALTER TABLE dbo.Customers ADD CONSTRAINT CK_Customers_Role CHECK(AccountRole IN ('owner','seller','customer'));
- CREATE UNIQUE INDEX UX_Customers_OneOwner ON dbo.Customers(AccountRole) WHERE AccountRole = 'owner';
+ -- Compile references to the new column only after ALTER TABLE has executed.
+ EXEC(N'ALTER TABLE dbo.Customers ADD CONSTRAINT CK_Customers_Role CHECK(AccountRole IN (''owner'',''seller'',''customer''))');
+ EXEC(N'CREATE UNIQUE INDEX UX_Customers_OneOwner ON dbo.Customers(AccountRole) WHERE AccountRole = ''owner''');
  CREATE TABLE dbo.AuditEvents (
   AuditId bigint IDENTITY PRIMARY KEY,
   ActorId bigint NOT NULL REFERENCES dbo.Customers(CustomerId),
