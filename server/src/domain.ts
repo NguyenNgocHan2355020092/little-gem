@@ -59,7 +59,7 @@ export const productInput = z
     story: z
       .array(
         z.object({
-          heading: z.string().max(500).optional(),
+          heading: z.string().max(500).nullish(),
           body: z.string().max(20000),
         }),
       )

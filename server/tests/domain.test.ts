@@ -130,3 +130,13 @@ test("mutations reject cross-origin and missing CSRF header", async () => {
     .send({})
     .expect(400);
 });
+
+test("product edits round-trip nullable SQL story headings", () => {
+  assert.equal(
+    productInput.safeParse({
+      ...product,
+      story: [{ heading: null, body: "Nội dung" }],
+    }).success,
+    true,
+  );
+});
