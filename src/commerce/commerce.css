@@ -185,3 +185,75 @@ body.commerce-mode #root {
     background: white;
   }
 }
+
+/* Image management: the three publication roles stay unique. */
+.commerce .product-fields { border: 0; padding: 0; min-width: 0; }
+.commerce .image-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 20px; }
+.commerce .image-slot { border: 1px solid #ded4c1; padding: 16px; min-width: 0; background: #fffefb; }
+.commerce .image-slot h3, .commerce .image-slot h4 { margin: 0 0 8px; }
+.commerce .image-slot p { font-size: 13px; }
+.commerce .image-preview { display: block; width: 100%; height: 200px; object-fit: contain; background-color: #fff; background-image: conic-gradient(#eee 25%, transparent 0 50%, #eee 0 75%, transparent 0); background-size: 20px 20px; }
+.commerce .image-preview.empty { display: grid; place-items: center; padding: 20px; text-align: center; background: #f4f0e9; }
+.commerce .image-slot input[type=file] { font-size: 12px; }
+
+/* Live cart/checkout use the Figma typography, palette, chrome and two-column hierarchy. */
+.commerce-shop { background: #fffefb; color: #514c45; }
+.commerce-shop main { width: 82.06%; max-width: 1418px; padding: 110px 0 80px; min-height: min(1046px, 65vw); }
+.commerce-shop main:has(.shop-checkout) { min-height: min(1296px, 80vw); }
+.commerce-shop h1 { color: #cc9723; font-size: clamp(32px, 3.7vw, 64px); font-weight: 400; margin: 35px 0 30px; }
+.commerce-shop .shop-checkout h1 { font-size: clamp(32px, 3vw, 52px); }
+.shop-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; }
+.shop-heading > a { font-size: 15px; color: #9a7f62; }
+.shop-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 31.45%); gap: 64px; align-items: start; }
+.shop-checkout .shop-columns { grid-template-columns: minmax(0, 1fr) minmax(340px, 37.1%); gap: 72px; border-top: 1px solid #dcd5ca; padding-top: 40px; }
+.shop-eyebrow { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; padding-bottom: 24px; border-bottom: 1px solid #dcd5cb; }
+.commerce .shop-line { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 36px; background: transparent; border: 0; padding: 24px 0 0; border-radius: 0; }
+.commerce .shop-line img { display: block; width: 230px; height: 276px; object-fit: contain; }
+.commerce .shop-line h2 { font: 400 32px/1.2 'Bona Nova SC', serif; color: #9a7f62; margin: 8px 0; overflow-wrap: anywhere; }
+.shop-line-info p { margin: 3px 0; font-size: 14px; }
+.shop-line-info .shop-category { font-size: 11px; letter-spacing: 1.3px; color: #9a7f62; text-transform: uppercase; }
+.shop-element { display: flex; gap: 7px; align-items: center; }
+.shop-element span { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.shop-line-info .shop-price { font-size: 21px; margin-top: 35px; }
+.shop-price del { font-size: 15px; color: #776c60; margin-left: 18px; }
+.shop-quantity { display: flex; align-items: end; flex-wrap: wrap; gap: 16px; margin-top: 12px; }
+.commerce .shop-quantity label { font-size: 12px; margin: 0; }
+.commerce .shop-quantity input { width: 95px; }
+.commerce-shop button, .commerce-shop input, .commerce-shop select, .commerce-shop textarea { border-radius: 0; }
+.commerce-shop input, .commerce-shop textarea, .commerce-shop select { border-color: #dcd5ca; }
+.commerce-shop .shop-quantity button { font-size: 12px; padding: 8px; }
+.shop-summary { padding: 32px; background: #f4f0e9; }
+.commerce .shop-summary h2 { font: 400 32px/1.2 'Bona Nova SC', serif; margin: 0 0 26px; }
+.shop-summary dl { margin: 0; }
+.shop-summary dl > div { display: flex; justify-content: space-between; gap: 15px; padding: 14px 0; font-size: 16px; }
+.shop-summary dd { margin: 0; text-align: right; }
+.shop-summary .shop-savings { color: #557263; }
+.shop-summary .shop-total { font-size: 21px; border-top: 1px solid #dcd5ca; margin-top: 15px; padding: 25px 0; }
+.commerce .shop-summary > a, .commerce .shop-summary > button { display: block; text-align: center; width: 100%; padding: 16px 10px; background: #514c45; color: #fffefb; text-decoration: none; font-size: 15px; border: 0; }
+.commerce .shop-checkout .shop-summary > button { background: #77624b; }
+.commerce .shop-checkout .shop-summary > a { background: #fffefb; color: #393831; border: 1px solid #dcd5ca; margin-top: 12px; }
+.commerce .shop-form fieldset { margin: 0 0 32px; border: 0; border-bottom: 1px solid #dcd5ca; padding: 0 0 28px; min-width: 0; }
+.shop-form legend { font-size: 24px; margin-bottom: 16px; }
+.shop-form legend small { color: #77624b; font-size: 13px; margin-right: 16px; }
+.commerce .shop-form label { color: #776c60; font-size: 13px; }
+.shop-payment { border: 1px solid #77624b; background: #ece7de; padding: 20px; }
+.shop-payment p { color: #776c60; font-size: 12px; }
+.shop-checkout .shop-summary { background: #f6f3ed; border: 1px solid #dcd5ca; }
+.commerce .compact .shop-line { grid-template-columns: 100px minmax(0, 1fr); gap: 20px; padding: 20px 0; }
+.commerce .compact .shop-line img { width: 100px; height: 112px; }
+.commerce .compact .shop-line h2 { font-size: 20px; margin: 4px 0; }
+.compact .shop-line-info p { font-size: 12px; }
+.compact .shop-line-info .shop-price { margin-top: 8px; font-size: 16px; }
+.compact .shop-price del { display: none; }
+.shop-chrome { overflow: hidden; background: #5a5854; }
+.shop-chrome .shop-footer { position: relative; background: #5a5854; display: flex; flex-direction: column; gap: 48px; padding: 56px 163px 28px 155px; width: 1728px; }
+@media (max-width: 1000px) {
+  .commerce-shop main { width: 90%; padding-top: 50px; }
+  .shop-columns, .shop-checkout .shop-columns { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .commerce .shop-line { grid-template-columns: 130px minmax(0, 1fr); gap: 20px; }
+  .commerce .shop-line img { width: 130px; height: 155px; }
+  .shop-heading { align-items: start; flex-direction: column; gap: 0; }
+  .shop-line-info .shop-price { margin-top: 12px; }
+  .commerce .shop-line h2 { font-size: 24px; }
+  .shop-summary { padding: 22px; }
+}

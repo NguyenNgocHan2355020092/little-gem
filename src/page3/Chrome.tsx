@@ -8,7 +8,7 @@ const imgTick = "/assets/page3/CartPage-imgTick.svg";
 const imgSearching = "/assets/page3/CartPage-imgSearching.svg";
 const imgShoppingBag = "/assets/page3/CartPage-imgShoppingBag.svg";
 const imgLoginbutton = "/assets/page3/CartPage-imgLoginbutton.svg";
-export function Footer({ className }: { className?: string }) {
+export function Footer({ className, live = false }: { className?: string; live?: boolean }) {
   return (
     <div className={className || "p3-525658a635"} data-node-id="166:129" data-name="footer">
       <div className="p3-134dea892a" data-node-id="159:2375" data-name="Footer navigation">
@@ -108,18 +108,18 @@ export function Footer({ className }: { className?: string }) {
             Terms of service
           </p>
           <p className="p3-d452ad70ec" data-node-id="159:2411">
-            United States · USD $
+            {live ? "Việt Nam · VND ₫" : "United States · USD $"}
           </p>
         </div>
         <div className="p3-bb463e401a" data-node-id="159:2412" data-name="Payment methods">
           <p className="p3-41341e488d" data-node-id="159:2413">
-            VISA
+            {live ? "COD" : "VISA"}
           </p>
           <p className="p3-e2812df712" data-node-id="159:2414">
-            Mastercard
+            {live ? "Thanh toán khi nhận hàng" : "Mastercard"}
           </p>
           <p className="p3-e2812df712" data-node-id="159:2415">
-            Apple Pay
+            {live ? "" : "Apple Pay"}
           </p>
         </div>
       </div>

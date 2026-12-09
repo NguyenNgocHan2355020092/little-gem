@@ -6,6 +6,10 @@ export interface Product {
   slug: string;
   mainPic: string;
   cardPic?: string;
+  cardAlt?: string;
+  mainAlt?: string;
+  backgroundAlt?: string;
+  detailImages?: { url: string; alt: string }[];
   badge?: string;
   background: string;
   name: string;
@@ -42,8 +46,10 @@ export function createApiProductRepository(baseUrl: string): ProductRepository {
       headers: { Accept: "application/json" },
     });
     if (response.status === 404 && missingIsNull) return null as T;
-    if (!response.ok)
-      throw new Error(`Product API returned ${response.status}`);
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.message || "Không tải được sản phẩm. Vui lòng thử lại.");
+    }
     return response.json() as Promise<T>;
   }
   return {

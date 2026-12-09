@@ -10,7 +10,7 @@ import { hashPassword } from "../src/security.js";
 import { database } from "../src/db.js";
 test(
   "SQL Server: permissions, deleted-account audit, price snapshots, COD, concurrent stock and retries",
-  { skip: process.env.RUN_SQL_TESTS !== "true", timeout: 180000 },
+  { skip: process.env.RUN_SQL_TESTS !== "true", timeout: 300000 },
   async () => {
     const name = "LittleGemTest_" + randomUUID().replaceAll("-", "");
     const config = {
@@ -338,6 +338,130 @@ test(
       await assert.rejects(
         (await database()).request().query("DELETE dbo.AuditEvents"),
       );
+      if (process.env.RUN_BROWSER_SQL_TESTS === "true") {
+        // Run the same browser flow against the real Express app and disposable SQL database.
+        const { runProductFlow } = await import("./product-flow.mjs");
+        const http = app.listen(3000, "127.0.0.1");
+        await new Promise<void>((resolve, reject) => {
+          http.once("listening", resolve);
+          http.once("error", reject);
+        });
+        try {
+          const verifySql = async (
+            slug: string,
+            status: string,
+            quantity: number,
+          ) => {
+            const persisted = (
+              await setup!
+                .request()
+                .input("slug", slug)
+                .query(
+                  "SELECT ProductId,ProductStatus,Currency,ListPrice,SalePrice,StockQuantity,CategoryCode,ElementCode FROM dbo.Products WHERE Slug=@slug",
+                )
+            ).recordset[0];
+            assert.equal(persisted.ProductStatus, status);
+            assert.equal(persisted.Currency, "VND");
+            assert.equal(persisted.ListPrice, 250000);
+            assert.equal(persisted.SalePrice, 200000);
+            assert.equal(persisted.StockQuantity, quantity);
+            assert.equal(persisted.CategoryCode, "bracelet");
+            assert.equal(persisted.ElementCode, "thuy");
+            const images = (
+              await setup!
+                .request()
+                .input("id", persisted.ProductId)
+                .query(
+                  "SELECT ImageRole,AltText,SortOrder FROM dbo.ProductImages WHERE ProductId=@id ORDER BY ImageRole,SortOrder",
+                )
+            ).recordset;
+            assert.equal(images.length, 5);
+            assert.deepEqual(
+              images
+                .filter((i) => i.ImageRole === "detail")
+                .map((i) => [i.AltText, i.SortOrder]),
+              [
+                ["Chi tiết B", 0],
+                ["Chi tiết A", 1],
+              ],
+            );
+            const groups = (
+              await setup!
+                .request()
+                .input("id", persisted.ProductId)
+                .query(
+                  "SELECT CollectionCode FROM dbo.ProductCollections WHERE ProductId=@id",
+                )
+            ).recordset;
+            assert.deepEqual(
+              new Set(groups.map((i) => i.CollectionCode)),
+              new Set(["bestSelling", "justArrived"]),
+            );
+          };
+          const created = await runProductFlow({
+            verifyDraft: (slug: string) => verifySql(slug, "draft", 0),
+            verifyPublished: (slug: string) => verifySql(slug, "active", 4),
+          });
+          const published = (
+            await owner.get("/api/admin/products/" + created.id)
+          ).body;
+          await put(owner, "/admin/products/" + created.id, {
+            ...published,
+            category: "earrings",
+            element: "hoa",
+            collections: ["justArrived"],
+          }).expect(200);
+          assert.equal(
+            (await buyer.get("/api/products?category=bracelet")).body.some(
+              (p: any) => p.id === created.id,
+            ),
+            false,
+          );
+          assert.equal(
+            (await buyer.get("/api/products?category=earrings")).body.some(
+              (p: any) => p.id === created.id,
+            ),
+            true,
+          );
+          assert.equal(
+            (await buyer.get("/api/products?collection=bestSelling")).body.some(
+              (p: any) => p.id === created.id,
+            ),
+            false,
+          );
+          assert.equal(
+            (await buyer.get("/api/products/" + created.slug)).body.elementCode,
+            "hoa",
+          );
+          const current = (await owner.get("/api/admin/products/" + created.id))
+            .body;
+          await owner
+            .delete("/api/admin/products/" + created.id)
+            .set("X-Little-Gem", "1")
+            .send({ version: current.version })
+            .expect(204);
+          await buyer.get("/api/products/" + created.slug).expect(404);
+          assert.equal(
+            (await buyer.get("/api/products")).body.some(
+              (p: any) => p.id === created.id,
+            ),
+            false,
+          );
+          // Invalid image bytes must be a readable validation error, not a server failure.
+          await owner
+            .post("/api/admin/images")
+            .set("X-Little-Gem", "1")
+            .attach("image", Buffer.from("not an image"), "invalid.png")
+            .expect(400);
+          console.log(
+            "PASS: browser-created draft and published product independently verified in SQL Server; filters, archive and invalid uploads verified.",
+          );
+        } finally {
+          await new Promise<void>((resolve, reject) =>
+            http.close((e) => (e ? reject(e) : resolve())),
+          );
+        }
+      }
     } finally {
       try {
         await (await database()).close();

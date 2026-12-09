@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { api, formatMoney, readCart, saveCart, type User } from "./api";
 import { navigate } from "../page2/navigation";
+import { Cart } from "./Cart";
+import { StorefrontChrome } from "./StorefrontChrome";
 import { Admin } from "./Admin";
 import "./commerce.css";
 export function Link({ to, children }: { to: string; children: ReactNode }) {
@@ -46,9 +48,10 @@ export function CommerceApp({ path }: { path: string }) {
     };
   }, [path]);
   const [error, setError] = useState("");
+  const shopping = path === "/cart" || path === "/checkout";
   return (
-    <div className="commerce">
-      <header>
+    <div className={"commerce" + (shopping ? " commerce-shop" : "")}>
+      {shopping ? <StorefrontChrome /> : <header>
         <Link to="/">LITTLE GEM</Link>
         <nav>
           <Link to="/cart">Giỏ hàng</Link>
@@ -76,7 +79,7 @@ export function CommerceApp({ path }: { path: string }) {
             <Link to="/login">Đăng nhập</Link>
           )}
         </nav>
-      </header>
+      </header>}
       {error && <p role="alert">{error}</p>}
       <main>
         {loading ? (
@@ -103,6 +106,7 @@ export function CommerceApp({ path }: { path: string }) {
           </>
         )}
       </main>
+      {shopping && <StorefrontChrome footer />}
     </div>
   );
 }
@@ -179,203 +183,6 @@ function Auth({
         {register ? "Đã có tài khoản" : "Tạo tài khoản mới"}
       </Link>
     </section>
-  );
-}
-function Cart({ user, checkout }: { user: User | null; checkout: boolean }) {
-  const [items, setItems] = useState(readCart);
-  const [products, setProducts] = useState<any[]>([]);
-  const [regions, setRegions] = useState<any[]>([]);
-  const [regionId, setRegionId] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  useEffect(() => {
-    Promise.all([api<any[]>("/products"), api<any[]>("/shipping-regions")])
-      .then(([p, r]) => {
-        setProducts(p);
-        setRegions(r);
-        setLoaded(true);
-      })
-      .catch((e) => setError(e.message));
-  }, []);
-  const lines = items.map((item) => ({
-    ...item,
-    product: products.find((p) => p.id === item.productId),
-  }));
-  const invalid = lines.some(
-    (i) => !i.product || i.quantity > i.product.stockQuantity,
-  );
-  const subtotal = lines.reduce(
-    (sum, i) => sum + (i.product?.salePrice || 0) * i.quantity,
-    0,
-  );
-  const region = regions.find((r) => r.id === Number(regionId));
-  const total = subtotal + (region?.fee || 0);
-  function change(id: string, value: number) {
-    const next = items
-      .map((i) => (i.productId === id ? { ...i, quantity: value } : i))
-      .filter((i) => i.quantity > 0);
-    setItems(next);
-    saveCart(next);
-  }
-  async function place(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError("");
-    setBusy(true);
-    const form = Object.fromEntries(new FormData(e.currentTarget));
-    const body = {
-      ...form,
-      items,
-      regionId: Number(regionId),
-      expectedTotal: total,
-    };
-    // Persist the exact payload's idempotency key across network failures and page reloads.
-    const serialized = JSON.stringify(body);
-    let pending;
-    try {
-      pending = JSON.parse(sessionStorage.getItem("lg-checkout") || "null");
-    } catch {}
-    const requestKey =
-      pending?.payload === serialized ? pending.key : crypto.randomUUID();
-    sessionStorage.setItem(
-      "lg-checkout",
-      JSON.stringify({ payload: serialized, key: requestKey }),
-    );
-    try {
-      const order = await api("/orders", "POST", { ...body, requestKey });
-      saveCart([]);
-      setItems([]);
-      sessionStorage.removeItem("lg-checkout");
-      navigate("/orders/" + order.id);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <>
-      <h1>{checkout ? "Đặt hàng" : "Giỏ hàng"}</h1>
-      <p role="alert">{error}</p>
-      {!loaded ? (
-        <p>Đang tải giỏ hàng…</p>
-      ) : !items.length ? (
-        <p>
-          Giỏ hàng trống. <Link to="/">Xem sản phẩm</Link>
-        </p>
-      ) : (
-        <>
-          <div className="cards">
-            {lines.map((i) => (
-              <article key={i.productId}>
-                {i.product && (
-                  <img src={i.product.cardPic} alt={i.product.name} />
-                )}
-                <h2>{i.product?.name || "Sản phẩm không còn bán"}</h2>
-                <p>{i.product && formatMoney(i.product.salePrice)}</p>
-                <label>
-                  Số lượng
-                  <input
-                    type="number"
-                    min={1}
-                    max={Math.min(999, i.product?.stockQuantity || 999)}
-                    value={i.quantity}
-                    onChange={(e) => {
-                      const n = Number(e.target.value);
-                      if (Number.isInteger(n) && n > 0 && n <= 999)
-                        change(i.productId, n);
-                    }}
-                  />
-                </label>
-                <button onClick={() => change(i.productId, 0)}>
-                  Bỏ khỏi giỏ
-                </button>
-                {i.product && i.quantity > i.product.stockQuantity && (
-                  <p role="alert">
-                    Chỉ còn {i.product.stockQuantity} sản phẩm.
-                  </p>
-                )}
-              </article>
-            ))}
-          </div>
-          <p>
-            Tiền hàng: <strong>{formatMoney(subtotal)}</strong>
-          </p>
-          {!checkout ? (
-            <Link to="/checkout">Tiến hành đặt hàng</Link>
-          ) : !user ? (
-            <p>
-              <Link to="/login">Đăng nhập để đặt hàng</Link>
-            </p>
-          ) : (
-            <form className="narrow" onSubmit={place}>
-              <label>
-                Người nhận
-                <input
-                  name="recipient"
-                  required
-                  maxLength={200}
-                  defaultValue={user.name}
-                />
-              </label>
-              <label>
-                Số điện thoại
-                <input
-                  name="phone"
-                  type="tel"
-                  required
-                  pattern="(0|\+84)[0-9]{9,10}"
-                />
-              </label>
-              <label>
-                Khu vực giao hàng
-                <select
-                  required
-                  value={regionId}
-                  onChange={(e) => setRegionId(e.target.value)}
-                >
-                  <option value="">Chọn khu vực</option>
-                  {regions.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name} — {formatMoney(r.fee)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {!regions.length && (
-                <p>Chưa có khu vực được cấu hình. Hiện chưa thể đặt hàng.</p>
-              )}
-              <label>
-                Phường/xã
-                <input name="ward" required maxLength={100} />
-              </label>
-              <label>
-                Số nhà, đường và địa chỉ chi tiết
-                <input name="address" required minLength={5} maxLength={300} />
-              </label>
-              <label>
-                Ghi chú
-                <textarea name="note" maxLength={2000} />
-              </label>
-              <p>
-                Phí giao hàng:{" "}
-                {region ? formatMoney(region.fee) : "Chọn khu vực để tính phí"}
-              </p>
-              <p>
-                Tổng thanh toán COD: <strong>{formatMoney(total)}</strong>
-              </p>
-              <p>
-                Thanh toán khi nhận hàng. Bạn được hủy trước khi giao cho đơn vị
-                vận chuyển.
-              </p>
-              <button disabled={busy || invalid || !region}>
-                {busy ? "Đang đặt hàng…" : "Xác nhận đặt hàng COD"}
-              </button>
-            </form>
-          )}
-        </>
-      )}
-    </>
   );
 }
 export function OrderList({

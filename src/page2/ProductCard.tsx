@@ -31,7 +31,7 @@ export function ProductCard({
             <img
               className="fg-71eecc63f8"
               src={image}
-              alt={product.name}
+              alt={product.cardAlt || product.name}
               draggable={false}
             />
           </a>
@@ -40,7 +40,7 @@ export function ProductCard({
             <img
               className="fg-71eecc63f8"
               src={image}
-              alt={product.name}
+              alt={product.cardAlt || product.name}
               draggable={false}
             />
           </div>

@@ -4,16 +4,14 @@ import { MotionConfig, motion, useMotionValue } from 'motion/react';
 import { useProducts } from './useProducts';
 import { navigate } from './navigation';
 
-const demoPictures = ['', '1', '2', '3', '4'].map(suffix => '/assets/page2/246-485-imgProductMini' + suffix + '.png');
 
 export function MiniProductList({ scale }: { scale: number }) {
   const [open, setOpen] = useState(false);
   const [height, setHeight] = useState(window.innerHeight);
   const [selected, setSelected] = useState<string | null>(null);
   const { products } = useProducts({});
-  const api = Boolean(import.meta.env.VITE_PRODUCTS_API_BASE_URL);
-  const items = api ? products.map(product => ({ id: product.id, slug: product.slug, name: product.name, src: product.mainPic }))
-    : demoPictures.map((src, index) => ({ id: 'mini-' + index, slug: '', name: 'Product ' + (index + 1), src }));
+  const api = true;
+  const items = products.map(product => ({ id: product.id, slug: product.slug, name: product.name, src: product.mainPic }));
   const viewport = useRef<HTMLDivElement>(null);
   const wasDragged = useRef(false);
   const y = useMotionValue(0);

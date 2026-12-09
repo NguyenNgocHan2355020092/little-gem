@@ -21,14 +21,15 @@ function Lightbox({ src, name, close }: { src: string; name: string; close: () =
   </dialog>, document.body);
 }
 export function ProductGallery({ product }: { product: Product }) {
-  const [activePhoto, setActivePhoto] = useState<string | null>(null);
+  const [activePhoto, setActivePhoto] = useState<{ url: string; alt: string } | null>(null);
+  const pictures = product.detailImages || product.detailPictures.map((url, i) => ({ url, alt: `${product.name} — ${i + 1}` }));
   return <>
     <HorizontalScroller className="page2-gallery" label="Product detail pictures" resetKey={product.id}>
-      {product.detailPictures.map((src, index) => <button key={src + index} className="page2-gallery-picture" onClick={() => setActivePhoto(src)}
+      {pictures.map(({ url: src, alt }, index) => <button key={src + index} className="page2-gallery-picture" onClick={() => setActivePhoto({ url: src, alt })}
         aria-label={`View product picture ${index + 1} full screen`}>
-        <img className={src.startsWith('/assets/page2/') ? crops[index] || 'fg-6296272086' : 'fg-6296272086'} src={src} alt={`${product.name} — ${index + 1}`} draggable={false} />
+        <img className={src.startsWith('/assets/page2/') ? crops[index] || 'fg-6296272086' : 'fg-6296272086'} src={src} alt={alt} draggable={false} />
       </button>)}
     </HorizontalScroller>
-    {activePhoto && <Lightbox src={activePhoto} name={product.name} close={() => setActivePhoto(null)} />}
+    {activePhoto && <Lightbox src={activePhoto.url} name={activePhoto.alt} close={() => setActivePhoto(null)} />}
   </>;
 }
