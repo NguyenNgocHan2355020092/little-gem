@@ -222,6 +222,14 @@ export async function runProductFlow({
       product.detailImages.map((i) => i.alt),
       ["Chi tiết B", "Chi tiết A"],
     );
+    await page.goto(base + "/");
+    for (const collection of ["bestSelling", "justArrived"]) {
+      await page.locator("#home-tab-" + collection).click();
+      const card = page.locator("#home-products .page2-product-card").filter({ hasText: "Vòng kiểm thử ảnh" });
+      const img = card.getByAltText("Ảnh danh sách ngọc xanh");
+      await imageLoaded(img);
+      assert.equal(await img.getAttribute("src"), defaultImage);
+    }
     for (const route of [
       "/collections/bracelet",
       "/collections/featured?collection=bestSelling",
