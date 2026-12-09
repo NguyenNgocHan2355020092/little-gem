@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, formatMoney, type User } from "./api";
 import { ProductImages, type ProductImage } from "./ProductImages";
 import { Link, OrderList } from "./CommerceApp";
+import { AccountPaper } from "./AccountPaper";
+import { useRemote, RemoteState } from "./useRemote";
 const emptyProduct = {
   code: "",
   slug: "",
@@ -19,6 +21,7 @@ const emptyProduct = {
 };
 export function Admin({ user }: { user: User | null }) {
   const [tab, setTab] = useState("products");
+  const [sessionError, setSessionError] = useState("");
   if (!user) return <Link to="/login">Đăng nhập để quản trị</Link>;
   if (user.role === "customer")
     return <p>Bạn không có quyền truy cập trang người bán.</p>;
@@ -36,23 +39,31 @@ export function Admin({ user }: { user: User | null }) {
       : []),
   ];
   return (
-    <>
+    <AccountPaper className="admin-paper">
       <h1>Quản trị Little Gem</h1>
-      <p>
-        {user.role === "owner" ? "Chủ cửa hàng" : "Nhân viên bán hàng"} · Tiền
-        tệ VND
-      </p>
+      <div className="admin-identity">
+        <dl><dt>HỌ TÊN</dt><dd>{user.name}</dd><dt>EMAIL</dt><dd>{user.email}</dd>
+          <dt>VAI TRÒ</dt><dd>{user.role === "owner" ? "Chủ cửa hàng" : "Nhân viên bán hàng"} · VND</dd></dl>
+        <img src="/assets/account/Profile-imgProfilePicture.png" alt="Ảnh đại diện mặc định" width="175" height="175" />
+      </div>
+      <button className="secondary" onClick={async () => {
+        try { await api("/auth/logout", "POST"); window.location.assign("/login"); }
+        catch (e) { setSessionError((e as Error).message); }
+      }}>Đăng xuất</button>
+      {sessionError && <p role="alert">{sessionError}</p>}
       <div className="tabs">
         {tabs.map(([value, label]) => (
           <button
             className={tab === value ? "" : "secondary"}
             key={value}
+            aria-pressed={tab === value}
             onClick={() => setTab(value)}
           >
             {label}
           </button>
         ))}
       </div>
+      <div className="admin-panel" key={tab}>
       {tab === "products" ? (
         <Products />
       ) : tab === "accounts" ? (
@@ -78,7 +89,8 @@ export function Admin({ user }: { user: User | null }) {
           <button disabled>Phát hành hóa đơn điện tử</button>
         </>
       )}
-    </>
+      </div>
+    </AccountPaper>
   );
 }
 function Products() {
@@ -495,16 +507,9 @@ function Products() {
   );
 }
 function Accounts() {
-  const [rows, setRows] = useState<any[]>([]);
+  const { data: rows, loading, error: loadError, load } = useRemote<any[]>("/admin/accounts", []);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const load = () =>
-    api<any[]>("/admin/accounts")
-      .then(setRows)
-      .catch((e) => setError(e.message));
-  useEffect(() => {
-    void load();
-  }, []);
   async function create(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
@@ -544,6 +549,7 @@ function Accounts() {
   return (
     <>
       <h2>Tài khoản</h2>
+      <RemoteState loading={loading} error={loadError} empty={!rows.length} retry={load} />
       <p className="notice">
         Khóa có thể mở lại. Xóa là vĩnh viễn; lịch sử vẫn giữ và có nhãn “Tài
         khoản đã xóa”.
@@ -647,17 +653,10 @@ function Accounts() {
   );
 }
 function Shipping() {
-  const [rows, setRows] = useState<any[]>([]);
+  const { data: rows, loading, error: loadError, load } = useRemote<any[]>("/admin/shipping-regions", []);
   const [edit, setEdit] = useState<any>({ name: "", fee: 0, active: true });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const load = () =>
-    api<any[]>("/admin/shipping-regions")
-      .then(setRows)
-      .catch((e) => setError(e.message));
-  useEffect(() => {
-    void load();
-  }, []);
   async function save(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -678,6 +677,7 @@ function Shipping() {
   return (
     <>
       <h2>Phí giao hàng theo khu vực</h2>
+      <RemoteState loading={loading} error={loadError} empty={!rows.length} retry={load} />
       <p>
         Đặt tên khu vực rõ ràng để khách chọn đúng nơi nhận. Khu vực chưa được
         bật sẽ không nhận đơn. Phí mới không thay đổi đơn đã đặt.
@@ -747,6 +747,7 @@ function Audit() {
   const [busy, setBusy] = useState(false);
   async function load(before?: string) {
     setBusy(true);
+    setError("");
     try {
       const next = await api<any[]>(
         "/admin/audit" + (before ? "?before=" + before : ""),
@@ -765,6 +766,7 @@ function Audit() {
   return (
     <>
       <h2>Lịch sử thao tác</h2>
+      <RemoteState loading={busy} error={error} empty={!rows.length} retry={() => load()} />
       <p>
         Trạng thái tài khoản được tra cứu hiện tại: các thao tác cũ cũng được
         đánh dấu sau khi tài khoản bị xóa.
@@ -809,17 +811,11 @@ function Audit() {
   );
 }
 function Statistics() {
-  const [data, setData] = useState<any>();
-  const [error, setError] = useState("");
-  useEffect(() => {
-    api("/admin/statistics")
-      .then(setData)
-      .catch((e) => setError(e.message));
-  }, []);
+  const { data, loading, error, load } = useRemote<any>("/admin/statistics", null);
   return (
     <>
       <h2>Thống kê tồn kho & bán hàng</h2>
-      <p role="alert">{error}</p>
+      <RemoteState loading={loading} error={error} empty={data && !data.sales.length && !data.stock.length} retry={load} />
       {data && (
         <>
           <h3>Tiền thực nhận theo ngày (VND, ngày UTC)</h3>

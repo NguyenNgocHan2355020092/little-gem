@@ -4,6 +4,9 @@ export interface User {
   email: string;
   role: "owner" | "seller" | "customer";
 }
+export class ApiError extends Error {
+  constructor(message: string, public status: number) { super(message); }
+}
 export async function api<T = any>(
   path: string,
   method = "GET",
@@ -30,10 +33,17 @@ export async function api<T = any>(
   if (!response.ok) {
     const error = await response
       .json()
-      .catch(() => ({ message: `Lỗi ${response.status}` }));
-    throw new Error(
-      (error.message || `Lỗi ${response.status}`) +
+      .catch(() => ({}));
+    const fallback = response.status >= 500
+      ? "Máy chủ tạm thời không sẵn sàng. Vui lòng thử lại sau."
+      : response.status === 401 ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+      : response.status === 403 ? "Bạn không có quyền thực hiện thao tác này."
+      : response.status === 429 ? "Bạn thao tác quá nhanh. Vui lòng đợi một lát rồi thử lại."
+      : "Không thể xử lý yêu cầu. Kiểm tra thông tin và thử lại.";
+    throw new ApiError(
+      (error.message || fallback) +
         (error.requestId ? ` (Mã hỗ trợ: ${error.requestId})` : ""),
+      response.status,
     );
   }
   return response.status === 204 ? (undefined as T) : response.json();

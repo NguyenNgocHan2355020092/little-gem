@@ -9,18 +9,14 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    services:
-      sqlserver:
-        image: mcr.microsoft.com/mssql/server:2022-latest
-        env:
-          ACCEPT_EULA: Y
-          MSSQL_PID: Developer
-          # Disposable CI server only, never a deployed credential.
-          MSSQL_SA_PASSWORD: CI-Only-Sql!872634
-        ports:
-          - 1433:1433
     steps:
       - uses: actions/checkout@v4
+      - name: Start disposable SQL Server with a generated password
+        run: |
+          TEST_SQL_PASSWORD="$(openssl rand -hex 24)Aa1!"
+          echo "::add-mask::$TEST_SQL_PASSWORD"
+          echo "TEST_SQL_PASSWORD=$TEST_SQL_PASSWORD" >> "$GITHUB_ENV"
+          docker run -d --name little-gem-ci-sql -p 1433:1433 -e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e "MSSQL_SA_PASSWORD=$TEST_SQL_PASSWORD" mcr.microsoft.com/mssql/server:2022-latest
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -29,8 +25,6 @@ jobs:
       - run: npm run build && npm test && npm run build --prefix server
       - name: Wait for disposable SQL Server
         working-directory: server
-        env:
-          TEST_SQL_PASSWORD: CI-Only-Sql!872634
         run: |
           node --input-type=module <<'JS'
           import sql from 'mssql';
@@ -50,15 +44,18 @@ jobs:
         env:
           RUN_SQL_TESTS: 'true'
           RUN_BROWSER_SQL_TESTS: 'true'
-          TEST_SQL_PASSWORD: CI-Only-Sql!872634
       - name: Browser fixture and failure recovery tests
         run: |
           node server/tests/browser.mjs
           node server/tests/product-browser.mjs
           node server/tests/product-errors.mjs
+          node server/tests/admin-design.mjs
       - name: Upload product verification screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: product-flow-screenshots
           path: qa/product-flow/
+      - name: Stop disposable SQL Server
+        if: always()
+        run: docker rm -f little-gem-ci-sql
