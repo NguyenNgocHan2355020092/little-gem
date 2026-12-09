@@ -253,7 +253,6 @@ export function OrderList({
           ))}
         </tbody>
       </table>
-      {!rows.length && !error && <p>Chưa có đơn hàng.</p>}
     </>
   );
 }
@@ -266,16 +265,9 @@ export const statusName: Record<string, string> = {
   cancelled: "Đã hủy",
 };
 function OrderDetail({ id, user }: { id: string; user: User | null }) {
-  const [order, setOrder] = useState<any>();
+  const { data: order, loading, error: loadError, load } = useRemote<any>("/orders/" + id, null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const load = () =>
-    api("/orders/" + id)
-      .then(setOrder)
-      .catch((e) => setError(e.message));
-  useEffect(() => {
-    if (user) void load();
-  }, [id, user]);
   async function update(status: string) {
     const reason = prompt("Lý do / ghi chú thay đổi trạng thái");
     if (!reason?.trim()) return;
@@ -297,6 +289,7 @@ function OrderDetail({ id, user }: { id: string; user: User | null }) {
   const staff = user.role !== "customer";
   return (
     <>
+      <RemoteState loading={loading} error={loadError} retry={load} />
       <p role="alert">{error}</p>
       {order && (
         <>

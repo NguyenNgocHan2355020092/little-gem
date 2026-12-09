@@ -19,7 +19,7 @@ Cần Node.js 24 và SQL Server LittleGem hiện có (container của bạn ở 
 ```bash
 npm ci
 npm ci --prefix server
-cp server/.env.example server/.env
+test -f server/.env || cp server/.env.example server/.env
 ```
 
 Điền DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD trong `server/.env` trên máy bạn. DB_PORT=1434 cho cấu hình Mac hiện tại. `DB_TRUST_CERTIFICATE=true` chỉ phù hợp local dùng chứng chỉ tự ký. Server chạy trực tiếp trên Mac nên localhost là Mac; nếu sau này đưa backend vào Docker, phải đổi host sang service SQL và cổng nội bộ.
@@ -32,6 +32,8 @@ npm run owner:create
 ```
 
 Lệnh chỉ tạo chủ cửa hàng khi chưa tồn tại. Không có mật khẩu mặc định. Xóa các biến OWNER_* sau khi tạo. Nếu đã có owner, lệnh sẽ dừng chứ không ghi đè.
+
+`owner@example.test` chỉ thuộc database tự tạo của kiểm thử CI, không phải tài khoản mặc định trên máy bạn. Đăng nhập website bằng email owner đã tạo trong database đang dùng. Không xóa điều kiện chặn `sa` trong `db.ts`; tài khoản ứng dụng cần role `little_gem_app` từ script 06, không thay bằng quyền đọc/ghi toàn database.
 
 7. Mở hai terminal từ thư mục dự án:
 

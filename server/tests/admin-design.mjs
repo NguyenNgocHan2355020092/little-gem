@@ -20,6 +20,10 @@ await page.route("**/api/**",async route=>{
 });
 async function shot(name){await page.evaluate(()=>document.fonts.ready);await page.screenshot({path:`${dir}/${name}.png`,fullPage:true});}
 try {
+  // The SQL browser suite has closed Express. Exercise Vite's real offline proxy response.
+  const unavailable = await page.request.get(base + "/api/auth/me");
+  assert.equal(unavailable.status(), 503);
+  assert.equal((await unavailable.json()).code, "API_UNAVAILABLE");
   await page.goto(base+"/login");
   await page.getByLabel("Email",{exact:true}).fill(owner.email);
   await page.getByLabel("Mật khẩu (ít nhất 12 ký tự)",{exact:true}).fill("Integration!12345");
@@ -47,4 +51,8 @@ try {
   signedIn=false;await page.goto(base+"/login");await page.getByLabel("Email",{exact:true}).waitFor();await shot("login-mobile");
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   console.log("PASS admin design, login fallback, password visibility and admin retries");
+} catch(error) {
+  await shot("failure");
+  console.error((await page.locator("body").innerText()).slice(0,4000));
+  throw error;
 } finally {await browser.close();}
