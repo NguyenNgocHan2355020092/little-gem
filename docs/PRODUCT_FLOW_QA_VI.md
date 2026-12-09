@@ -55,7 +55,7 @@ Các bài trên cần Vite chạy ở 127.0.0.1:5173. Có thể đặt UI_BASE_U
 
 ## Đối chiếu Figma
 
-Nguồn: file `VrUjYxvjL1T8BI4P25dqJx`, danh sách `244:115`, giỏ `2028:616`, checkout `2038:948`. Giữ header/footer từ component và asset local hiện có; giỏ/checkout dùng bố cục hai cột, màu nền, đường phân cách, typography và khối tổng tiền theo thiết kế. Dữ liệu tên/ảnh/giá/phân loại/mệnh là dữ liệu động.
+Nguồn: file `VrUjYxvjL1T8BI4P25dqJx`, danh sách `244:115`, giỏ `2028:616`, checkout `2038:948`, chi tiết `246:485`. Giữ header/footer từ component và asset local hiện có; giỏ/checkout dùng bố cục hai cột, màu nền, đường phân cách, typography và khối tổng tiền theo thiết kế. Dữ liệu tên/ảnh/giá/phân loại/mệnh là dữ liệu động. Giá VND dùng chiều rộng theo nội dung để không chồng lên giá gốc. Header/footer giỏ và checkout giữ kích thước đọc được trên điện thoại; biểu mẫu chuyển sang một cột.
 
 Những khác biệt nghiệp vụ có chủ ý: dùng tiếng Việt/VND, chỉ COD, chọn khu vực do owner cấu hình; không khôi phục tùy chọn thẻ/PayPal, số tiền USD hoặc mức phí mẫu của Figma. Số dòng sản phẩm và chiều cao biểu mẫu thay đổi theo dữ liệu thật. Chưa có thiết kế admin trong các frame đã xác định; giao diện admin ưu tiên xem và quản lý dữ liệu rõ ràng.
 

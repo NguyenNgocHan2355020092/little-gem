@@ -246,7 +246,30 @@ body.commerce-mode #root {
 .compact .shop-line-info .shop-price { margin-top: 8px; font-size: 16px; }
 .compact .shop-price del { display: none; }
 .shop-chrome { overflow: hidden; background: #5a5854; }
-.shop-chrome .shop-footer { position: relative; background: #5a5854; display: flex; flex-direction: column; gap: 48px; padding: 56px 163px 28px 155px; width: 1728px; }
+
+.shop-chrome > .page3 { position: relative; width: 100%; max-width: 1728px; margin: auto; }
+.shop-chrome-header { height: 66px; }
+.shop-chrome .account-header, .shop-chrome .account-header > [data-name="header"] { width: 100%; }
+.shop-chrome .account-header > [data-name="header"] > [data-name="little gems"] { left: 14%; transform: translateY(-50%); }
+.shop-chrome .account-header [data-name="Shopping tools"] { left: auto; right: 14%; transform: translateY(-50%); }
+.shop-chrome .shop-footer { position: relative; background: #5a5854; display: flex; flex-direction: column; gap: 48px; padding: 56px 9% 28px; width: 100%; }
+.shop-footer [data-name="Footer navigation"] { display: grid; grid-template-columns: 1.5fr repeat(3, 1fr); gap: 40px; height: auto; overflow: visible; }
+.shop-footer [data-name="Brand story"], .shop-footer [data-name="Footer links"] { position: relative; inset: auto; width: auto; height: auto; overflow: visible; white-space: normal; }
+.shop-footer [data-name="Brand story"] > p { max-width: 320px; width: 100%; }
+.shop-footer [data-name="Legal and payments"] { flex-wrap: wrap; gap: 20px; overflow: visible; }
+@media (max-width: 1000px) {
+  .shop-chrome .account-header > [data-name="header"] > [data-name="little gems"] { left: 20px; }
+  .shop-chrome .account-header [data-name="Shopping tools"] { right: 20px; gap: 16px; width: auto; }
+  .shop-chrome .shop-footer { padding: 40px 20px 28px; gap: 32px; }
+  .shop-footer [data-name="Footer navigation"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 20px; }
+  .shop-footer [data-name="Brand story"] { grid-column: 1 / -1; }
+  .shop-footer [data-name="Footer links"] { font-size: 12px; }
+  .shop-footer [data-name="Legal links"] { flex-wrap: wrap; gap: 12px; max-width: 100%; }
+}
+@media (max-width: 380px) {
+  .shop-chrome .account-header [data-name="searching"] { display: none; }
+}
+
 @media (max-width: 1000px) {
   .commerce-shop main { width: 90%; padding-top: 50px; }
   .shop-columns, .shop-checkout .shop-columns { grid-template-columns: minmax(0, 1fr); gap: 32px; }

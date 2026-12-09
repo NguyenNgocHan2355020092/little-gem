@@ -271,6 +271,10 @@ export async function runProductFlow({
       "Chi tiết B",
     );
     await page.getByRole("button", { name: "Close picture" }).click();
+    const prices = await page.locator(".page2-product-summary .fg-599a2ce1b2 p").evaluateAll(
+      (nodes) => nodes.map((n) => { const r = n.getBoundingClientRect(); return { left: r.left, right: r.right }; }),
+    );
+    assert(prices[0].right <= prices[1].left, "VND sale and original prices overlap");
     await shot("detail");
     await page
       .getByRole("button", { name: "Thêm vào giỏ", exact: true })
@@ -297,6 +301,7 @@ export async function runProductFlow({
     );
     await shot("checkout");
     await page.setViewportSize({ width: 390, height: 844 });
+    assert((await page.locator(".shop-chrome-header").boundingBox()).height >= 60, "Mobile header must stay readable");
     await shot("checkout-mobile");
     assert(
       await page.evaluate(
