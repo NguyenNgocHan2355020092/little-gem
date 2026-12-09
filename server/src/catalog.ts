@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import multer from "multer";
 import sharp from "sharp";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { database, query, transaction, type Connection } from "./db.js";
 import {
@@ -59,6 +59,7 @@ async function publicProducts(
       },
       collections: collections.map((c) => c.code),
       detailPictures: images.map((i) => i.url),
+      detailImages: images,
       story: story.map((s) => ({
         heading: s.heading,
         body: s.body,
@@ -319,17 +320,23 @@ const upload = multer({
 });
 catalog.post("/admin/images", upload.single("image"), async (req, res) => {
   if (!req.file) throw new HttpError(400, "Chọn một ảnh PNG/JPEG/WebP.");
-  const metadata = await sharp(req.file.buffer, {
-    limitInputPixels: 40000000,
-  }).metadata();
-  if (!["png", "jpeg", "webp"].includes(metadata.format || ""))
-    throw new HttpError(400, "Chỉ chấp nhận PNG/JPEG/WebP.");
   const file = randomUUID() + ".webp";
+  let converted: Buffer;
+  try {
+    const input = sharp(req.file.buffer, { limitInputPixels: 40000000 });
+    const metadata = await input.metadata();
+    if (!["png", "jpeg", "webp"].includes(metadata.format || ""))
+      throw new HttpError(400, "Chỉ chấp nhận PNG/JPEG/WebP.");
+    converted = await input.rotate().webp({ quality: 90 }).toBuffer();
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    throw new HttpError(
+      400,
+      "Không đọc được ảnh. Chọn PNG/JPEG/WebP hợp lệ, tối đa 40 triệu điểm ảnh.",
+    );
+  }
   await mkdir("uploads", { recursive: true });
-  await sharp(req.file.buffer, { limitInputPixels: 40000000 })
-    .rotate()
-    .webp({ quality: 90 })
-    .toFile("uploads/" + file);
+  await writeFile("uploads/" + file, converted);
   await transaction(async (db) => {
     await authorizeWrite(db, req, ["owner", "seller"]);
     await audit(db, req.user!, "image.upload", file, "Tải ảnh sản phẩm");

@@ -34,7 +34,7 @@ const image = z.object({
         (/^\/(assets|uploads)\/[a-zA-Z0-9_./% -]+$/.test(v) &&
           !v.includes("..")) ||
         /^https:\/\/[^\s]+$/.test(v),
-      "Use a stable HTTPS URL or /assets/ or /uploads/ path",
+      "Dùng đường dẫn HTTPS cố định hoặc đường dẫn /assets/ hay /uploads/.",
     ),
   alt: z.string().trim().min(1).max(300),
   sort: z.number().int().min(0).max(100),

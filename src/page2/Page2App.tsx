@@ -16,6 +16,8 @@ export function Page2App() {
   const [width, setWidth] = useState(document.documentElement.clientWidth);
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const artboard = useRef<HTMLDivElement>(null);
   const [artHeight, setArtHeight] = useState(2363);
   const path = location.split('?')[0];
@@ -56,13 +58,13 @@ export function Page2App() {
   useEffect(() => {
     if (!isDetail) return;
     let active = true;
-    setLoading(true); setProduct(null);
+    setLoading(true); setProduct(null); setError("");
     productRepository.getBySlug(decodeURIComponent(path.slice('/products/'.length)))
       .then(result => { if (active) setProduct(result); })
-      .catch(() => { if (active) setProduct(null); })
+      .catch((error) => { if (active) setError(error.message || "Không tải được sản phẩm."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [path, isDetail]);
+  }, [path, isDetail, attempt]);
 
   function chromeClick(event: MouseEvent<HTMLElement>) {
     const target = event.target as HTMLElement;
@@ -74,9 +76,10 @@ export function Page2App() {
     <main className="page2-viewport" onClick={chromeClick}>
       <div className="page2-scaled" style={{ width: 1728 * scale, height: artHeight * scale }}>
         <div ref={artboard} className="page2-artboard" style={{ transform: `scale(${scale})`, transformOrigin: 'top left' }}>
-          {isDetail ? (loading ? <div className="page2-message">Loading product…</div>
+          {isDetail ? (loading ? <div className="page2-message" role="status">Đang tải sản phẩm…</div>
+            : error ? <div className="page2-message" role="alert"><p>{error}</p><button onClick={() => setAttempt(value => value + 1)}>Thử lại</button></div>
             : product ? <ProductDetail key={product.id} product={product} scale={scale} />
-              : <div className="page2-message">Product not found</div>)
+              : <div className="page2-message" role="status">Sản phẩm không tồn tại hoặc đã ngừng bán. <a href="/">Về cửa hàng</a></div>)
             : isFeatured ? <ProductList1 collection={collection} />
               : isCategory ? <ProductList2 category={category} /> : <Home />}
         </div>

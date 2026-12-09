@@ -1,6 +1,10 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { api, formatMoney, readCart, saveCart, type User } from "./api";
+import { api, ApiError, formatMoney, readCart, saveCart, type User } from "./api";
+import { AccountPaper } from "./AccountPaper";
+import { useRemote, RemoteState } from "./useRemote";
 import { navigate } from "../page2/navigation";
+import { Cart } from "./Cart";
+import { StorefrontChrome } from "./StorefrontChrome";
 import { Admin } from "./Admin";
 import "./commerce.css";
 export function Link({ to, children }: { to: string; children: ReactNode }) {
@@ -19,6 +23,8 @@ export function Link({ to, children }: { to: string; children: ReactNode }) {
 export function CommerceApp({ path }: { path: string }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [accountError, setAccountError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     document.body.classList.add("commerce-mode");
     document.documentElement.classList.add("commerce-mode");
@@ -31,12 +37,17 @@ export function CommerceApp({ path }: { path: string }) {
   
   useEffect(() => {
     let alive = true;
+    setLoading(true);
+    setAccountError("");
     api<User>("/auth/me")
       .then((u) => {
         if (alive) setUser(u);
       })
-      .catch(() => {
-        if (alive) setUser(null);
+      .catch((e) => {
+        if (alive) {
+          setUser(null);
+          if (!(e instanceof ApiError && e.status === 401)) setAccountError(e.message);
+        }
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -44,11 +55,13 @@ export function CommerceApp({ path }: { path: string }) {
     return () => {
       alive = false;
     };
-  }, [path]);
+  }, [path, attempt]);
   const [error, setError] = useState("");
+  const shopping = path === "/cart" || path === "/checkout";
+  const accountDesign = path.startsWith("/admin") || path === "/login" || path === "/register" || (path === "/account" && !user);
   return (
-    <div className="commerce">
-      <header>
+    <div className={"commerce" + (shopping ? " commerce-shop" : "") + (accountDesign ? " commerce-account" : "")}>
+      {shopping || accountDesign ? <StorefrontChrome /> : <header>
         <Link to="/">LITTLE GEM</Link>
         <nav>
           <Link to="/cart">Giỏ hàng</Link>
@@ -76,15 +89,17 @@ export function CommerceApp({ path }: { path: string }) {
             <Link to="/login">Đăng nhập</Link>
           )}
         </nav>
-      </header>
+      </header>}
       {error && <p role="alert">{error}</p>}
       <main>
         {loading ? (
-          <p>Đang tải tài khoản…</p>
+          <p role="status">Đang tải tài khoản…</p>
         ) : path === "/login" ||
           path === "/register" ||
           (path === "/account" && !user) ? (
-          <Auth register={path === "/register"} onLogin={setUser} />
+          <Auth key={path} register={path === "/register"} onLogin={setUser} />
+        ) : accountError ? (
+          <div className="request-state" role="alert"><p>{accountError}</p><button onClick={() => setAttempt(n => n + 1)}>Thử lại</button></div>
         ) : path.startsWith("/admin") ? (
           <Admin user={user} />
         ) : path === "/cart" || path === "/checkout" ? (
@@ -103,6 +118,7 @@ export function CommerceApp({ path }: { path: string }) {
           </>
         )}
       </main>
+      {shopping && <StorefrontChrome footer />}
     </div>
   );
 }
@@ -116,6 +132,8 @@ function Auth({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [revealed, setRevealed] = useState(false);
+  const [rememberEmail, setRememberEmail] = useState(() => !!localStorage.getItem("lg-login-email"));
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.currentTarget));
@@ -128,6 +146,8 @@ function Auth({
         navigate("/login");
       } else {
         const user = await api<User>("/auth/login", "POST", data);
+        if (rememberEmail) localStorage.setItem("lg-login-email", String(data.email));
+        else localStorage.removeItem("lg-login-email");
         onLogin(user);
         navigate(user.role === "customer" ? "/cart" : "/admin");
       }
@@ -138,10 +158,13 @@ function Auth({
     }
   }
   return (
-    <section className="narrow">
+    <AccountPaper className="auth-paper">
+      <div className="auth-layout">
+      <div className="auth-art"><img src="/assets/figma/bracelet-login.svg" alt="" /></div>
+      <div className="auth-form">
       <h1>{register ? "Tạo tài khoản" : "Đăng nhập"}</h1>
-      <p>Đăng nhập để mua hàng và theo dõi đơn của bạn.</p>
       <form onSubmit={submit} key={String(register)}>
+        <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
         {register && (
           <label>
             Họ tên
@@ -153,229 +176,42 @@ function Auth({
           <input
             type="email"
             name="email"
+            defaultValue={register ? "" : localStorage.getItem("lg-login-email") || ""}
             required
             maxLength={254}
             autoComplete="username"
           />
         </label>
-        <label>
+        <label className="auth-password">
           Mật khẩu (ít nhất 12 ký tự)
           <input
-            type="password"
+            type={revealed ? "text" : "password"}
             name="password"
+            aria-label="Mật khẩu (ít nhất 12 ký tự)"
             required
             minLength={12}
             maxLength={128}
             autoComplete={register ? "new-password" : "current-password"}
           />
+          <button className="auth-eye" type="button" aria-label={revealed ? "Ẩn mật khẩu" : "Hiện mật khẩu"} onClick={() => setRevealed(v => !v)}><img src={"/assets/figma/" + (revealed ? "eye.svg" : "eye-off.svg")} alt="" /></button>
         </label>
-        <button disabled={busy}>
+        {!register && <button type="button" className="auth-forgot" onClick={() => setNotice("Vui lòng liên hệ chủ cửa hàng để được hỗ trợ tài khoản. Chức năng khôi phục mật khẩu tự động chưa được cung cấp.")}>Quên mật khẩu?</button>}
+        {!register && <label className="check"><input type="checkbox" checked={rememberEmail} onChange={e => setRememberEmail(e.target.checked)} />Ghi nhớ email</label>}
+        <button className="auth-submit" disabled={busy}>
           {busy ? "Đang xử lý…" : register ? "Đăng ký" : "Đăng nhập"}
         </button>
+        </fieldset>
       </form>
-      <p role="alert">{error}</p>
-      <p role="status">{notice}</p>
+      {error && <p role="alert">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
+      <div className="auth-links">
+      <p>Hoặc đăng nhập với</p>
+      <div className="auth-social">{["google", "facebook", "apple"].map(provider => <button key={provider} type="button" aria-label={`Đăng nhập bằng ${provider}`} onClick={() => setNotice("Đăng nhập mạng xã hội chưa được hỗ trợ. Vui lòng dùng email và mật khẩu.")}><img src={`/assets/figma/${provider}.svg`} alt="" /></button>)}</div>
       <Link to={register ? "/login" : "/register"}>
         {register ? "Đã có tài khoản" : "Tạo tài khoản mới"}
       </Link>
-    </section>
-  );
-}
-function Cart({ user, checkout }: { user: User | null; checkout: boolean }) {
-  const [items, setItems] = useState(readCart);
-  const [products, setProducts] = useState<any[]>([]);
-  const [regions, setRegions] = useState<any[]>([]);
-  const [regionId, setRegionId] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  useEffect(() => {
-    Promise.all([api<any[]>("/products"), api<any[]>("/shipping-regions")])
-      .then(([p, r]) => {
-        setProducts(p);
-        setRegions(r);
-        setLoaded(true);
-      })
-      .catch((e) => setError(e.message));
-  }, []);
-  const lines = items.map((item) => ({
-    ...item,
-    product: products.find((p) => p.id === item.productId),
-  }));
-  const invalid = lines.some(
-    (i) => !i.product || i.quantity > i.product.stockQuantity,
-  );
-  const subtotal = lines.reduce(
-    (sum, i) => sum + (i.product?.salePrice || 0) * i.quantity,
-    0,
-  );
-  const region = regions.find((r) => r.id === Number(regionId));
-  const total = subtotal + (region?.fee || 0);
-  function change(id: string, value: number) {
-    const next = items
-      .map((i) => (i.productId === id ? { ...i, quantity: value } : i))
-      .filter((i) => i.quantity > 0);
-    setItems(next);
-    saveCart(next);
-  }
-  async function place(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError("");
-    setBusy(true);
-    const form = Object.fromEntries(new FormData(e.currentTarget));
-    const body = {
-      ...form,
-      items,
-      regionId: Number(regionId),
-      expectedTotal: total,
-    };
-    // Persist the exact payload's idempotency key across network failures and page reloads.
-    const serialized = JSON.stringify(body);
-    let pending;
-    try {
-      pending = JSON.parse(sessionStorage.getItem("lg-checkout") || "null");
-    } catch {}
-    const requestKey =
-      pending?.payload === serialized ? pending.key : crypto.randomUUID();
-    sessionStorage.setItem(
-      "lg-checkout",
-      JSON.stringify({ payload: serialized, key: requestKey }),
-    );
-    try {
-      const order = await api("/orders", "POST", { ...body, requestKey });
-      saveCart([]);
-      setItems([]);
-      sessionStorage.removeItem("lg-checkout");
-      navigate("/orders/" + order.id);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <>
-      <h1>{checkout ? "Đặt hàng" : "Giỏ hàng"}</h1>
-      <p role="alert">{error}</p>
-      {!loaded ? (
-        <p>Đang tải giỏ hàng…</p>
-      ) : !items.length ? (
-        <p>
-          Giỏ hàng trống. <Link to="/">Xem sản phẩm</Link>
-        </p>
-      ) : (
-        <>
-          <div className="cards">
-            {lines.map((i) => (
-              <article key={i.productId}>
-                {i.product && (
-                  <img src={i.product.cardPic} alt={i.product.name} />
-                )}
-                <h2>{i.product?.name || "Sản phẩm không còn bán"}</h2>
-                <p>{i.product && formatMoney(i.product.salePrice)}</p>
-                <label>
-                  Số lượng
-                  <input
-                    type="number"
-                    min={1}
-                    max={Math.min(999, i.product?.stockQuantity || 999)}
-                    value={i.quantity}
-                    onChange={(e) => {
-                      const n = Number(e.target.value);
-                      if (Number.isInteger(n) && n > 0 && n <= 999)
-                        change(i.productId, n);
-                    }}
-                  />
-                </label>
-                <button onClick={() => change(i.productId, 0)}>
-                  Bỏ khỏi giỏ
-                </button>
-                {i.product && i.quantity > i.product.stockQuantity && (
-                  <p role="alert">
-                    Chỉ còn {i.product.stockQuantity} sản phẩm.
-                  </p>
-                )}
-              </article>
-            ))}
-          </div>
-          <p>
-            Tiền hàng: <strong>{formatMoney(subtotal)}</strong>
-          </p>
-          {!checkout ? (
-            <Link to="/checkout">Tiến hành đặt hàng</Link>
-          ) : !user ? (
-            <p>
-              <Link to="/login">Đăng nhập để đặt hàng</Link>
-            </p>
-          ) : (
-            <form className="narrow" onSubmit={place}>
-              <label>
-                Người nhận
-                <input
-                  name="recipient"
-                  required
-                  maxLength={200}
-                  defaultValue={user.name}
-                />
-              </label>
-              <label>
-                Số điện thoại
-                <input
-                  name="phone"
-                  type="tel"
-                  required
-                  pattern="(0|\+84)[0-9]{9,10}"
-                />
-              </label>
-              <label>
-                Khu vực giao hàng
-                <select
-                  required
-                  value={regionId}
-                  onChange={(e) => setRegionId(e.target.value)}
-                >
-                  <option value="">Chọn khu vực</option>
-                  {regions.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name} — {formatMoney(r.fee)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {!regions.length && (
-                <p>Chưa có khu vực được cấu hình. Hiện chưa thể đặt hàng.</p>
-              )}
-              <label>
-                Phường/xã
-                <input name="ward" required maxLength={100} />
-              </label>
-              <label>
-                Số nhà, đường và địa chỉ chi tiết
-                <input name="address" required minLength={5} maxLength={300} />
-              </label>
-              <label>
-                Ghi chú
-                <textarea name="note" maxLength={2000} />
-              </label>
-              <p>
-                Phí giao hàng:{" "}
-                {region ? formatMoney(region.fee) : "Chọn khu vực để tính phí"}
-              </p>
-              <p>
-                Tổng thanh toán COD: <strong>{formatMoney(total)}</strong>
-              </p>
-              <p>
-                Thanh toán khi nhận hàng. Bạn được hủy trước khi giao cho đơn vị
-                vận chuyển.
-              </p>
-              <button disabled={busy || invalid || !region}>
-                {busy ? "Đang đặt hàng…" : "Xác nhận đặt hàng COD"}
-              </button>
-            </form>
-          )}
-        </>
-      )}
-    </>
+      </div></div></div>
+    </AccountPaper>
   );
 }
 export function OrderList({
@@ -385,19 +221,12 @@ export function OrderList({
   user: User | null;
   admin?: boolean;
 }) {
-  const [rows, setRows] = useState<any[]>([]);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    if (user)
-      api<any[]>(admin ? "/admin/orders" : "/orders")
-        .then(setRows)
-        .catch((e) => setError(e.message));
-  }, [user, admin]);
+  const { data: rows, loading, error, load } = useRemote<any[]>(admin ? "/admin/orders" : "/orders", []);
   if (!user) return <Link to="/login">Đăng nhập để xem đơn hàng</Link>;
   return (
     <>
       <h1>{admin ? "Quản lý đơn hàng" : "Đơn hàng của tôi"}</h1>
-      <p role="alert">{error}</p>
+      <RemoteState loading={loading} error={error} empty={!rows.length} retry={load} />
       <table>
         <thead>
           <tr>
@@ -424,7 +253,6 @@ export function OrderList({
           ))}
         </tbody>
       </table>
-      {!rows.length && !error && <p>Chưa có đơn hàng.</p>}
     </>
   );
 }
@@ -437,16 +265,9 @@ export const statusName: Record<string, string> = {
   cancelled: "Đã hủy",
 };
 function OrderDetail({ id, user }: { id: string; user: User | null }) {
-  const [order, setOrder] = useState<any>();
+  const { data: order, loading, error: loadError, load } = useRemote<any>("/orders/" + id, null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const load = () =>
-    api("/orders/" + id)
-      .then(setOrder)
-      .catch((e) => setError(e.message));
-  useEffect(() => {
-    if (user) void load();
-  }, [id, user]);
   async function update(status: string) {
     const reason = prompt("Lý do / ghi chú thay đổi trạng thái");
     if (!reason?.trim()) return;
@@ -468,6 +289,7 @@ function OrderDetail({ id, user }: { id: string; user: User | null }) {
   const staff = user.role !== "customer";
   return (
     <>
+      <RemoteState loading={loading} error={loadError} retry={load} />
       <p role="alert">{error}</p>
       {order && (
         <>

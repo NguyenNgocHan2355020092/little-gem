@@ -1,6 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, formatMoney, type User } from "./api";
+import { ProductImages, type ProductImage } from "./ProductImages";
 import { Link, OrderList } from "./CommerceApp";
+import { AccountPaper } from "./AccountPaper";
+import { useRemote, RemoteState } from "./useRemote";
 const emptyProduct = {
   code: "",
   slug: "",
@@ -12,12 +15,13 @@ const emptyProduct = {
   listPrice: 0,
   salePrice: null as number | null,
   status: "draft",
-  images: [] as any[],
+  images: [] as ProductImage[],
   collections: [] as string[],
   story: [] as any[],
 };
 export function Admin({ user }: { user: User | null }) {
   const [tab, setTab] = useState("products");
+  const [sessionError, setSessionError] = useState("");
   if (!user) return <Link to="/login">Đăng nhập để quản trị</Link>;
   if (user.role === "customer")
     return <p>Bạn không có quyền truy cập trang người bán.</p>;
@@ -35,23 +39,31 @@ export function Admin({ user }: { user: User | null }) {
       : []),
   ];
   return (
-    <>
+    <AccountPaper className="admin-paper">
       <h1>Quản trị Little Gem</h1>
-      <p>
-        {user.role === "owner" ? "Chủ cửa hàng" : "Nhân viên bán hàng"} · Tiền
-        tệ VND
-      </p>
+      <div className="admin-identity">
+        <dl><dt>HỌ TÊN</dt><dd>{user.name}</dd><dt>EMAIL</dt><dd>{user.email}</dd>
+          <dt>VAI TRÒ</dt><dd>{user.role === "owner" ? "Chủ cửa hàng" : "Nhân viên bán hàng"} · VND</dd></dl>
+        <img src="/assets/account/Profile-imgProfilePicture.png" alt="Ảnh đại diện mặc định" width="175" height="175" />
+      </div>
+      <button className="secondary" onClick={async () => {
+        try { await api("/auth/logout", "POST"); window.location.assign("/login"); }
+        catch (e) { setSessionError((e as Error).message); }
+      }}>Đăng xuất</button>
+      {sessionError && <p role="alert">{sessionError}</p>}
       <div className="tabs">
         {tabs.map(([value, label]) => (
           <button
             className={tab === value ? "" : "secondary"}
             key={value}
+            aria-pressed={tab === value}
             onClick={() => setTab(value)}
           >
             {label}
           </button>
         ))}
       </div>
+      <div className="admin-panel" key={tab}>
       {tab === "products" ? (
         <Products />
       ) : tab === "accounts" ? (
@@ -77,7 +89,8 @@ export function Admin({ user }: { user: User | null }) {
           <button disabled>Phát hành hóa đơn điện tử</button>
         </>
       )}
-    </>
+      </div>
+    </AccountPaper>
   );
 }
 function Products() {
@@ -86,10 +99,18 @@ function Products() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const load = () =>
-    api<any[]>("/admin/products")
-      .then(setRows)
-      .catch((e) => setError(e.message));
+  const [loading, setLoading] = useState(true);
+  const load = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      setRows(await api<any[]>("/admin/products"));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
   useEffect(() => {
     void load();
   }, []);
@@ -97,6 +118,26 @@ function Products() {
     setEdit((old: any) => ({ ...old, [name]: value }));
   async function save(e: FormEvent) {
     e.preventDefault();
+    if (busy) return;
+    if (edit.salePrice !== null && edit.salePrice >= edit.listPrice) {
+      setError("Giá giảm phải nhỏ hơn giá niêm yết.");
+      return;
+    }
+    if (
+      edit.status === "active" &&
+      ["default", "main", "background"].some(
+        (role) =>
+          !edit.images.some(
+            (image: ProductImage) =>
+              image.role === role && image.url && image.alt.trim(),
+          ),
+      )
+    ) {
+      setError(
+        "Để bán cần đủ ảnh danh sách, ảnh chính tách nền và ảnh nền, kèm mô tả.",
+      );
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -141,7 +182,7 @@ function Products() {
   }
   return (
     <>
-      <p role="alert">{error}</p>
+      {error && <p role="alert">{error}</p>}
       <p role="status">{notice}</p>
       {!edit ? (
         <>
@@ -153,7 +194,21 @@ function Products() {
           >
             Thêm sản phẩm
           </button>
-          <table>
+          <button
+            type="button"
+            className="secondary"
+            disabled={loading || busy}
+            onClick={() => void load()}
+          >
+            Tải lại sản phẩm
+          </button>
+          {loading && <p role="status">Đang tải sản phẩm…</p>}
+          {!loading && !error && !rows.length && (
+            <p role="status">
+              Chưa có sản phẩm. Chọn Thêm sản phẩm để bắt đầu.
+            </p>
+          )}
+          <table aria-busy={loading}>
             <thead>
               <tr>
                 <th>Mã / tên</th>
@@ -186,8 +241,11 @@ function Products() {
                   </td>
                   <td>
                     <button
-                      disabled={busy}
-                      onClick={() =>
+                      disabled={busy || loading}
+                      onClick={() => {
+                        setBusy(true);
+                        setError("");
+                        setNotice("");
                         api("/admin/products/" + row.id)
                           .then((p) => {
                             if (p.currency !== "VND") {
@@ -197,11 +255,15 @@ function Products() {
                             setEdit(p);
                           })
                           .catch((e) => setError(e.message))
-                      }
+                          .finally(() => setBusy(false));
+                      }}
                     >
                       Sửa / ảnh
                     </button>{" "}
-                    <button disabled={busy} onClick={() => stock(row)}>
+                    <button
+                      disabled={busy || loading}
+                      onClick={() => stock(row)}
+                    >
                       Điều chỉnh kho
                     </button>{" "}
                     <button
@@ -235,327 +297,206 @@ function Products() {
           </table>
         </>
       ) : (
-        <form onSubmit={save}>
-          <h2>{edit.id ? "Sửa sản phẩm" : "Sản phẩm mới"}</h2>
-          {edit.currency && edit.currency !== "VND" && (
-            <p className="notice">
-              Sản phẩm cũ dùng USD. Nhập lại giá bán bằng VND; hệ thống không tự
-              quy đổi.
-            </p>
-          )}
-          <div className="grid">
-            {[
-              ["code", "Mã quản lý (SKU)"],
-              ["slug", "Đường dẫn (chữ thường, số, dấu -)"],
-              ["name", "Tên sản phẩm"],
-              ["material", "Chất liệu"],
-            ].map(([key, label]) => (
-              <label key={key}>
-                {label}
+        <form onSubmit={save} aria-busy={busy}>
+          <fieldset disabled={busy} className="product-fields">
+            <h2>{edit.id ? "Sửa sản phẩm" : "Sản phẩm mới"}</h2>
+            {edit.currency && edit.currency !== "VND" && (
+              <p className="notice">
+                Sản phẩm cũ dùng USD. Nhập lại giá bán bằng VND; hệ thống không
+                tự quy đổi.
+              </p>
+            )}
+            <div className="grid">
+              {[
+                ["code", "Mã quản lý (SKU)"],
+                ["slug", "Đường dẫn (chữ thường, số, dấu -)"],
+                ["name", "Tên sản phẩm"],
+                ["material", "Chất liệu"],
+              ].map(([key, label]) => (
+                <label key={key}>
+                  {label}
+                  <input
+                    value={edit[key]}
+                    onChange={(e) => field(key, e.target.value)}
+                    required
+                  />
+                </label>
+              ))}
+              <label>
+                Phiên âm (nếu có)
                 <input
-                  value={edit[key]}
-                  onChange={(e) => field(key, e.target.value)}
-                  required
+                  value={edit.phoneticName || ""}
+                  onChange={(e) =>
+                    field("phoneticName", e.target.value || null)
+                  }
                 />
               </label>
-            ))}
-            <label>
-              Phiên âm (nếu có)
-              <input
-                value={edit.phoneticName || ""}
-                onChange={(e) => field("phoneticName", e.target.value || null)}
-              />
-            </label>
-            <label>
-              Giá niêm yết VND
-              <input
-                type="number"
-                min={1}
-                step={1}
-                max={9999999999}
-                required
-                value={edit.listPrice}
-                onChange={(e) => field("listPrice", Number(e.target.value))}
-              />
-            </label>
-            <label>
-              Giá giảm VND (để trống nếu không giảm)
-              <input
-                type="number"
-                min={1}
-                step={1}
-                value={edit.salePrice ?? ""}
-                onChange={(e) =>
-                  field(
-                    "salePrice",
-                    e.target.value ? Number(e.target.value) : null,
-                  )
-                }
-              />
-            </label>
-            <label>
-              Phân loại
-              <select
-                value={edit.category}
-                onChange={(e) => field("category", e.target.value)}
-              >
-                <option value="necklace">Dây chuyền</option>
-                <option value="bracelet">Vòng tay</option>
-                <option value="earrings">Hoa tai</option>
-              </select>
-            </label>
-            <label>
-              Mệnh
-              <select
-                value={edit.element}
-                onChange={(e) => field("element", e.target.value)}
-              >
-                {["kim", "moc", "thuy", "hoa", "tho"].map((v) => (
-                  <option key={v} value={v}>
-                    {
-                      (
-                        {
-                          kim: "Kim",
-                          moc: "Mộc",
-                          thuy: "Thủy",
-                          hoa: "Hỏa",
-                          tho: "Thổ",
-                        } as Record<string, string>
-                      )[v]
-                    }
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Trạng thái
-              <select
-                value={edit.status}
-                onChange={(e) => field("status", e.target.value)}
-              >
-                <option value="draft">Nháp</option>
-                <option value="active">Đang bán</option>
-                <option value="archived">Ngừng bán</option>
-              </select>
-            </label>
-          </div>
-          <fieldset>
-            <legend>Nhóm hiển thị (chọn thủ công)</legend>
-            {["bestSelling", "justArrived"].map((c) => (
-              <label className="check" key={c}>
+              <label>
+                Giá niêm yết VND
                 <input
-                  type="checkbox"
-                  checked={edit.collections.includes(c)}
+                  type="number"
+                  min={1}
+                  step={1}
+                  max={9999999999}
+                  required
+                  value={edit.listPrice}
+                  onChange={(e) => field("listPrice", Number(e.target.value))}
+                />
+              </label>
+              <label>
+                Giá giảm VND (để trống nếu không giảm)
+                <input
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={edit.salePrice ?? ""}
                   onChange={(e) =>
                     field(
-                      "collections",
-                      e.target.checked
-                        ? [...edit.collections, c]
-                        : edit.collections.filter((v: string) => v !== c),
+                      "salePrice",
+                      e.target.value ? Number(e.target.value) : null,
                     )
                   }
                 />
-                {c === "bestSelling" ? "Best-selling" : "Just arrived"}
               </label>
-            ))}
-          </fieldset>
-          <fieldset>
-            <legend>Ảnh sản phẩm</legend>
-            <p>
-              Để bán cần đủ: ảnh danh sách, ảnh chính và ảnh nền. Ảnh cũ trong
-              đơn hàng vẫn được giữ khi thay ảnh mới.
-            </p>
-            {edit.images.map((image: any, index: number) => (
-              <div className="grid" key={index}>
-                <label>
-                  Vai trò
-                  <select
-                    value={image.role}
+              <label>
+                Phân loại
+                <select
+                  aria-label="Phân loại"
+                  value={edit.category}
+                  onChange={(e) => field("category", e.target.value)}
+                >
+                  <option value="necklace">Dây chuyền</option>
+                  <option value="bracelet">Vòng tay</option>
+                  <option value="earrings">Hoa tai</option>
+                </select>
+              </label>
+              <label>
+                Mệnh
+                <select
+                  aria-label="Mệnh"
+                  value={edit.element}
+                  onChange={(e) => field("element", e.target.value)}
+                >
+                  {["kim", "moc", "thuy", "hoa", "tho"].map((v) => (
+                    <option key={v} value={v}>
+                      {
+                        (
+                          {
+                            kim: "Kim",
+                            moc: "Mộc",
+                            thuy: "Thủy",
+                            hoa: "Hỏa",
+                            tho: "Thổ",
+                          } as Record<string, string>
+                        )[v]
+                      }
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Trạng thái
+                <select
+                  aria-label="Trạng thái"
+                  value={edit.status}
+                  onChange={(e) => field("status", e.target.value)}
+                >
+                  <option value="draft">Nháp</option>
+                  <option value="active">Đang bán</option>
+                  <option value="archived">Ngừng bán</option>
+                </select>
+              </label>
+            </div>
+            <fieldset>
+              <legend>Nhóm hiển thị (chọn thủ công)</legend>
+              {["bestSelling", "justArrived"].map((c) => (
+                <label className="check" key={c}>
+                  <input
+                    type="checkbox"
+                    checked={edit.collections.includes(c)}
                     onChange={(e) =>
                       field(
-                        "images",
-                        edit.images.map((v: any, i: number) =>
-                          i === index
-                            ? { ...v, role: e.target.value, sort: 0 }
-                            : v,
-                        ),
+                        "collections",
+                        e.target.checked
+                          ? [...edit.collections, c]
+                          : edit.collections.filter((v: string) => v !== c),
+                      )
+                    }
+                  />
+                  {c === "bestSelling" ? "Best-selling" : "Just arrived"}
+                </label>
+              ))}
+            </fieldset>
+            <ProductImages
+              images={edit.images}
+              name={edit.name}
+              busy={busy}
+              onChange={(images) => field("images", images)}
+              setBusy={setBusy}
+              onError={setError}
+            />
+            <fieldset>
+              <legend>Câu chuyện sản phẩm</legend>
+              {edit.story.map((block: any, index: number) => (
+                <div key={index}>
+                  <label>
+                    Tiêu đề
+                    <input
+                      value={block.heading || ""}
+                      onChange={(e) =>
+                        field(
+                          "story",
+                          edit.story.map((v: any, i: number) =>
+                            i === index ? { ...v, heading: e.target.value } : v,
+                          ),
+                        )
+                      }
+                    />
+                  </label>
+                  <label>
+                    Nội dung
+                    <textarea
+                      value={block.body}
+                      onChange={(e) =>
+                        field(
+                          "story",
+                          edit.story.map((v: any, i: number) =>
+                            i === index ? { ...v, body: e.target.value } : v,
+                          ),
+                        )
+                      }
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      field(
+                        "story",
+                        edit.story.filter((_: any, i: number) => i !== index),
                       )
                     }
                   >
-                    <option value="default">Ảnh danh sách</option>
-                    <option value="main">Ảnh chính tách nền</option>
-                    <option value="background">Ảnh nền</option>
-                    <option value="detail">Ảnh chi tiết</option>
-                  </select>
-                </label>
-                <label>
-                  Đường dẫn ảnh
-                  <input
-                    value={image.url}
-                    required
-                    onChange={(e) =>
-                      field(
-                        "images",
-                        edit.images.map((v: any, i: number) =>
-                          i === index ? { ...v, url: e.target.value } : v,
-                        ),
-                      )
-                    }
-                  />
-                </label>
-                <label>
-                  Mô tả ảnh
-                  <input
-                    value={image.alt}
-                    required
-                    onChange={(e) =>
-                      field(
-                        "images",
-                        edit.images.map((v: any, i: number) =>
-                          i === index ? { ...v, alt: e.target.value } : v,
-                        ),
-                      )
-                    }
-                  />
-                </label>
-                <label>
-                  Thứ tự
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={image.sort}
-                    disabled={image.role !== "detail"}
-                    onChange={(e) =>
-                      field(
-                        "images",
-                        edit.images.map((v: any, i: number) =>
-                          i === index
-                            ? { ...v, sort: Number(e.target.value) }
-                            : v,
-                        ),
-                      )
-                    }
-                  />
-                </label>
-                <label>
-                  Tải ảnh (tối đa 8 MB)
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    disabled={busy}
-                    onChange={async (e) => {
-                      const f = e.target.files?.[0];
-                      if (!f) return;
-                      setBusy(true);
-                      try {
-                        const form = new FormData();
-                        form.append("image", f);
-                        const result = await api("/admin/images", "POST", form);
-                        setEdit((old: any) => ({
-                          ...old,
-                          images: old.images.map((v: any, i: number) =>
-                            i === index ? { ...v, url: result.url } : v,
-                          ),
-                        }));
-                      } catch (e) {
-                        setError((e as Error).message);
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
-                  />
-                </label>
-                <button
-                  type="button"
-                  onClick={() =>
-                    field(
-                      "images",
-                      edit.images.filter((_: any, i: number) => i !== index),
-                    )
-                  }
-                >
-                  Bỏ ảnh khỏi sản phẩm
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              onClick={() =>
-                field("images", [
-                  ...edit.images,
-                  {
-                    role: "detail",
-                    url: "",
-                    alt: edit.name,
-                    sort: edit.images.filter((i: any) => i.role === "detail")
-                      .length,
-                  },
-                ])
-              }
-            >
-              Thêm ảnh
-            </button>
+                    Bỏ đoạn
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() =>
+                  field("story", [...edit.story, { heading: "", body: "" }])
+                }
+              >
+                Thêm đoạn
+              </button>
+            </fieldset>
           </fieldset>
-          <fieldset>
-            <legend>Câu chuyện sản phẩm</legend>
-            {edit.story.map((block: any, index: number) => (
-              <div key={index}>
-                <label>
-                  Tiêu đề
-                  <input
-                    value={block.heading || ""}
-                    onChange={(e) =>
-                      field(
-                        "story",
-                        edit.story.map((v: any, i: number) =>
-                          i === index ? { ...v, heading: e.target.value } : v,
-                        ),
-                      )
-                    }
-                  />
-                </label>
-                <label>
-                  Nội dung
-                  <textarea
-                    value={block.body}
-                    onChange={(e) =>
-                      field(
-                        "story",
-                        edit.story.map((v: any, i: number) =>
-                          i === index ? { ...v, body: e.target.value } : v,
-                        ),
-                      )
-                    }
-                  />
-                </label>
-                <button
-                  type="button"
-                  onClick={() =>
-                    field(
-                      "story",
-                      edit.story.filter((_: any, i: number) => i !== index),
-                    )
-                  }
-                >
-                  Bỏ đoạn
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              onClick={() =>
-                field("story", [...edit.story, { heading: "", body: "" }])
-              }
-            >
-              Thêm đoạn
-            </button>
-          </fieldset>
-          <button disabled={busy}>{busy ? "Đang lưu…" : "Lưu sản phẩm"}</button>{" "}
+          <button disabled={busy || loading}>
+            {busy ? "Đang lưu…" : "Lưu sản phẩm"}
+          </button>{" "}
           <button
             type="button"
             className="secondary"
-            disabled={busy}
+            disabled={busy || loading}
             onClick={() => setEdit(null)}
           >
             Hủy chỉnh sửa
@@ -566,16 +507,9 @@ function Products() {
   );
 }
 function Accounts() {
-  const [rows, setRows] = useState<any[]>([]);
+  const { data: rows, loading, error: loadError, load } = useRemote<any[]>("/admin/accounts", []);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const load = () =>
-    api<any[]>("/admin/accounts")
-      .then(setRows)
-      .catch((e) => setError(e.message));
-  useEffect(() => {
-    void load();
-  }, []);
   async function create(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
@@ -615,6 +549,7 @@ function Accounts() {
   return (
     <>
       <h2>Tài khoản</h2>
+      <RemoteState loading={loading} error={loadError} empty={!rows.length} retry={load} />
       <p className="notice">
         Khóa có thể mở lại. Xóa là vĩnh viễn; lịch sử vẫn giữ và có nhãn “Tài
         khoản đã xóa”.
@@ -718,17 +653,10 @@ function Accounts() {
   );
 }
 function Shipping() {
-  const [rows, setRows] = useState<any[]>([]);
+  const { data: rows, loading, error: loadError, load } = useRemote<any[]>("/admin/shipping-regions", []);
   const [edit, setEdit] = useState<any>({ name: "", fee: 0, active: true });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const load = () =>
-    api<any[]>("/admin/shipping-regions")
-      .then(setRows)
-      .catch((e) => setError(e.message));
-  useEffect(() => {
-    void load();
-  }, []);
   async function save(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -749,6 +677,7 @@ function Shipping() {
   return (
     <>
       <h2>Phí giao hàng theo khu vực</h2>
+      <RemoteState loading={loading} error={loadError} empty={!rows.length} retry={load} />
       <p>
         Đặt tên khu vực rõ ràng để khách chọn đúng nơi nhận. Khu vực chưa được
         bật sẽ không nhận đơn. Phí mới không thay đổi đơn đã đặt.
@@ -818,6 +747,7 @@ function Audit() {
   const [busy, setBusy] = useState(false);
   async function load(before?: string) {
     setBusy(true);
+    setError("");
     try {
       const next = await api<any[]>(
         "/admin/audit" + (before ? "?before=" + before : ""),
@@ -836,6 +766,7 @@ function Audit() {
   return (
     <>
       <h2>Lịch sử thao tác</h2>
+      <RemoteState loading={busy} error={error} empty={!rows.length} retry={() => load()} />
       <p>
         Trạng thái tài khoản được tra cứu hiện tại: các thao tác cũ cũng được
         đánh dấu sau khi tài khoản bị xóa.
@@ -880,17 +811,11 @@ function Audit() {
   );
 }
 function Statistics() {
-  const [data, setData] = useState<any>();
-  const [error, setError] = useState("");
-  useEffect(() => {
-    api("/admin/statistics")
-      .then(setData)
-      .catch((e) => setError(e.message));
-  }, []);
+  const { data, loading, error, load } = useRemote<any>("/admin/statistics", null);
   return (
     <>
       <h2>Thống kê tồn kho & bán hàng</h2>
-      <p role="alert">{error}</p>
+      <RemoteState loading={loading} error={error} empty={data && !data.sales.length && !data.stock.length} retry={load} />
       {data && (
         <>
           <h3>Tiền thực nhận theo ngày (VND, ngày UTC)</h3>

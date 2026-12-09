@@ -38,7 +38,7 @@ export default function ProductDetail({
           <div className="fg-a92b0e4130" data-name="Product main pic">
             <img
               src={product.mainPic}
-              alt={product.name}
+              alt={product.mainAlt || product.name}
               className="fg-71eecc63f8"
             />
           </div>

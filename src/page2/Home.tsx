@@ -41,7 +41,7 @@ function CategoryLink({ category }: { category: typeof categories[number] }) {
 
 export default function Home() {
   const [collection, setCollection] = useState<ProductCollection>('bestSelling');
-  const { products, loading, error } = useProducts({ collection });
+  const { products, loading, error, retry } = useProducts({ collection });
   const cards = products;
   return <div className="page2-home" data-node-id="130:94" data-name="home">
     <Header className="fg-33511860a8" />
@@ -67,7 +67,9 @@ export default function Home() {
       </div>
       <div id="home-products" role="tabpanel" aria-labelledby={'home-tab-' + collection} aria-busy={loading}>
         <HorizontalScroller className="page2-home-carousel" label="Featured products" resetKey={collection}>
-          {error ? <p>Unable to load products.</p> : cards.map(product => <ProductCard key={collection + product.id} product={product} home />)}
+          {loading && <p role="status">Đang tải sản phẩm…</p>}
+          {!loading && !error && !cards.length && <p role="status">Chưa có sản phẩm trong nhóm này.</p>}
+          {error ? <div role="alert"><p>{error}</p><button onClick={retry}>Thử lại</button></div> : cards.map(product => <ProductCard key={collection + product.id} product={product} home />)}
         </HorizontalScroller>
       </div>
     </section>

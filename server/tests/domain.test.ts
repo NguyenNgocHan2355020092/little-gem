@@ -140,3 +140,15 @@ test("product edits round-trip nullable SQL story headings", () => {
     true,
   );
 });
+
+
+test("catalog rejects invalid categories, elements and duplicate image slots", () => {
+  const image = { role: "default", url: "/assets/test.png", alt: "Ảnh", sort: 0 };
+  for (const patch of [
+    { category: "unknown" }, { element: "unknown" }, { status: "published" },
+    { images: [image, image] },
+    { images: [{ ...image, sort: 1 }] },
+    { images: [{ ...image, alt: " " }] },
+    { images: [{ ...image, role: "detail", sort: 0 }, { ...image, role: "detail", sort: 0 }] },
+  ]) assert.equal(productInput.safeParse({ ...product, ...patch }).success, false);
+});

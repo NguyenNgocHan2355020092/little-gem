@@ -13,9 +13,10 @@ export function Footer({ className }: { className?: string }) {
     <div className={className || "fg-525658a635"} data-node-id="166:129" data-name="footer">
       <div className="fg-134dea892a" data-node-id="159:2375" data-name="Footer navigation">
         <div className="fg-0e7ffb6815" data-node-id="159:2376" data-name="Brand story">
-          <p className="fg-644998605c" data-node-id="159:2377">
-            Little Gems
-          </p>
+          <div className="page2-footer-logo" aria-label="Little Gems">
+            <img className="page2-footer-gems" src="/assets/page3/CartPage-imgGems.svg" alt="" />
+            <img className="page2-footer-little" src="/assets/page3/CartPage-imgLittle.svg" alt="" />
+          </div>
           <p className="fg-606b52cee5" data-node-id="159:2378">
             Considered jewelry for a life well adorned. Designed with intention. Treasured for years.
           </p>

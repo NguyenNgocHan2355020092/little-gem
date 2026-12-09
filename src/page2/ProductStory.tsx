@@ -3,6 +3,7 @@ import type { Product } from './product-data';
 
 export function ProductStory({ product }: { product: Product }) {
   const [open, setOpen] = useState(false);
+  if (!product.story.length) return null;
   return <section className="page2-story" data-node-id="272:941" aria-label="Product story">
     <div id="product-story-text" className={`page2-story-text ${open ? 'is-full' : 'is-short'}`}>
       {product.story.map((paragraph, index) => <div key={index}>

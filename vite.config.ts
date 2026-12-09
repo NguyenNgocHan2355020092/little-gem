@@ -7,7 +7,17 @@ export default defineConfig({
   server: {
     allowedHosts: ["terminal.local"],
     proxy: {
-      "/api": "http://localhost:3000",
+      "/api": {
+        target: "http://localhost:3000",
+        configure(proxy) {
+          proxy.on("error", (_error, _request, response) => {
+            if ("writeHead" in response && !response.headersSent) {
+              response.writeHead(503, { "Content-Type": "application/json; charset=utf-8" });
+              response.end(JSON.stringify({ message: "Không kết nối được máy chủ cửa hàng. Vui lòng thử lại sau.", code: "API_UNAVAILABLE" }));
+            }
+          });
+        },
+      },
       "/uploads": "http://localhost:3000",
     },
   },
