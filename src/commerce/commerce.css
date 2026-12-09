@@ -1,0 +1,187 @@
+html.commerce-mode,
+body.commerce-mode {
+  height: auto;
+  min-height: 100%;
+  overflow-y: auto !important;
+  overflow-x: hidden;
+}
+
+body.commerce-mode #root {
+  min-height: 100vh;
+  height: auto;
+  overflow: visible;
+}
+
+.commerce {
+  min-height: 100vh;
+  background: #faf7f0;
+  color: #372e25;
+  font-family: Montserrat, Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.commerce * {
+  box-sizing: border-box;
+}
+.commerce header {
+  padding: 24px 5%;
+  background: #efe7d5;
+  display: flex;
+  gap: 30px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.commerce nav,
+.commerce .actions {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.commerce main {
+  max-width: 1200px;
+  margin: auto;
+  padding: 32px 24px 80px;
+}
+.commerce a {
+  color: #685020;
+  text-decoration: underline;
+}
+.commerce h1 {
+  font-family: "Bona Nova SC", serif;
+  font-size: 32px;
+}
+.commerce h2 {
+  font-size: 20px;
+}
+.commerce label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 12px 0;
+}
+.commerce input,
+.commerce select,
+.commerce textarea {
+  font: inherit;
+  width: 100%;
+  padding: 10px;
+  background: white;
+  border: 1px solid #a6987d;
+  border-radius: 4px;
+  color: #30291f;
+}
+.commerce textarea {
+  min-height: 90px;
+}
+.commerce button {
+  font: inherit;
+  border: 1px solid #756140;
+  border-radius: 5px;
+  padding: 9px 16px;
+  background: #705a37;
+  color: white;
+  cursor: pointer;
+  margin: 5px 0;
+}
+.commerce button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.commerce button.secondary {
+  background: transparent;
+  color: #503e24;
+}
+.commerce .narrow {
+  max-width: 560px;
+}
+.commerce .cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 20px;
+}
+.commerce article {
+  background: white;
+  padding: 20px;
+  border: 1px solid #ded4c1;
+  border-radius: 8px;
+}
+.commerce article img {
+  width: 120px;
+  height: 120px;
+  object-fit: contain;
+}
+.commerce table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  display: block;
+  overflow-x: auto;
+}
+.commerce td,
+.commerce th {
+  padding: 12px;
+  border-bottom: 1px solid #ded4c1;
+  vertical-align: top;
+}
+.commerce [role="alert"] {
+  color: #982a23;
+}
+.commerce .deleted {
+  background: #f6dedb;
+  color: #8b211b;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.commerce .grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0 20px;
+}
+.commerce fieldset {
+  border: 1px solid #ded4c1;
+  padding: 15px;
+  margin: 15px 0;
+}
+.commerce .check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.commerce .check input {
+  width: auto;
+}
+.commerce .tabs {
+  margin: 16px 0 25px;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.commerce pre {
+  white-space: pre-wrap;
+}
+.commerce .notice {
+  padding: 12px;
+  background: #efe7d5;
+  border-left: 4px solid #97763a;
+}
+.commerce :focus-visible {
+  outline: 3px solid #5c79a8;
+  outline-offset: 3px;
+}
+@media print {
+  .commerce header,
+  .commerce button,
+  .commerce .actions {
+    display: none;
+  }
+  .commerce main {
+    padding: 0;
+  }
+  .commerce {
+    background: white;
+  }
+}

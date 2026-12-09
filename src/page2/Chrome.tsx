@@ -101,18 +101,18 @@ export function Footer({ className }: { className?: string }) {
             Terms of service
           </p>
           <p className="fg-d452ad70ec" data-node-id="159:2411">
-            United States · USD $
+            Việt Nam · VND ₫
           </p>
         </div>
         <div className="fg-bb463e401a" data-node-id="159:2412" data-name="Payment methods">
           <p className="fg-41341e488d" data-node-id="159:2413">
-            VISA
+            Thanh toán khi nhận hàng
           </p>
           <p className="fg-e2812df712" data-node-id="159:2414">
-            Mastercard
+            COD
           </p>
           <p className="fg-e2812df712" data-node-id="159:2415">
-            Apple Pay
+
           </p>
         </div>
       </div>
