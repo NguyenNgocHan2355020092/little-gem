@@ -20,6 +20,16 @@ export function CommerceApp({ path }: { path: string }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
+    document.body.classList.add("commerce-mode");
+    document.documentElement.classList.add("commerce-mode");
+
+    return () => {
+      document.body.classList.remove("commerce-mode");
+      document.documentElement.classList.remove("commerce-mode");
+    };
+  }, []);
+  
+  useEffect(() => {
     let alive = true;
     api<User>("/auth/me")
       .then((u) => {

@@ -1,3 +1,17 @@
+html.commerce-mode,
+body.commerce-mode {
+  height: auto;
+  min-height: 100%;
+  overflow-y: auto !important;
+  overflow-x: hidden;
+}
+
+body.commerce-mode #root {
+  min-height: 100vh;
+  height: auto;
+  overflow: visible;
+}
+
 .commerce {
   min-height: 100vh;
   background: #faf7f0;
