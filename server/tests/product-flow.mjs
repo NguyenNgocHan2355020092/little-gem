@@ -23,7 +23,11 @@ export async function runProductFlow({
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const slug = "qa-images-" + Date.now();
-  const screenshots = path.join(root, "qa/product-flow");
+  const screenshots = path.join(
+    root,
+    "qa/product-flow",
+    process.env.RUN_BROWSER_SQL_TESTS === "true" ? "sql" : "fixtures",
+  );
   await fs.mkdir(screenshots, { recursive: true });
   async function imageLoaded(locator) {
     await locator.waitFor();
@@ -305,6 +309,15 @@ export async function runProductFlow({
       "PASS product flow: admin draft, uploads, descriptions, ordering, publication, collection/category, detail, cart, checkout.",
     );
     return { slug, id: product.id };
+  } catch (error) {
+    await page
+      .screenshot({
+        path: path.join(screenshots, "failure.png"),
+        fullPage: true,
+      })
+      .catch(() => {});
+    console.error((await page.locator("body").innerText()).slice(0, 5000));
+    throw error;
   } finally {
     await browser.close();
   }

@@ -341,6 +341,14 @@ test(
       if (process.env.RUN_BROWSER_SQL_TESTS === "true") {
         // Run the same browser flow against the real Express app and disposable SQL database.
         const { runProductFlow } = await import("./product-flow.mjs");
+        process.env.APP_ORIGIN =
+          process.env.UI_BASE_URL || "http://127.0.0.1:5173";
+        const seedRow = (await owner.get("/api/admin/products/" + p.id)).body;
+        await owner
+          .delete("/api/admin/products/" + p.id)
+          .set("X-Little-Gem", "1")
+          .send({ version: seedRow.version })
+          .expect(204);
         const http = app.listen(3000, "127.0.0.1");
         await new Promise<void>((resolve, reject) => {
           http.once("listening", resolve);
