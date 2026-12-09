@@ -349,6 +349,7 @@ function Products() {
               <label>
                 Phân loại
                 <select
+                  aria-label="Phân loại"
                   value={edit.category}
                   onChange={(e) => field("category", e.target.value)}
                 >
@@ -360,6 +361,7 @@ function Products() {
               <label>
                 Mệnh
                 <select
+                  aria-label="Mệnh"
                   value={edit.element}
                   onChange={(e) => field("element", e.target.value)}
                 >
@@ -383,6 +385,7 @@ function Products() {
               <label>
                 Trạng thái
                 <select
+                  aria-label="Trạng thái"
                   value={edit.status}
                   onChange={(e) => field("status", e.target.value)}
                 >
