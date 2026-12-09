@@ -61,4 +61,12 @@ Những khác biệt nghiệp vụ có chủ ý: dùng tiếng Việt/VND, chỉ
 
 ## Khi API lỗi
 
+### Bổ sung giao diện quản trị và đăng nhập
+
+Quản trị dùng khung profile Figma `2106:628`: giấy nền kem, hai trục cuộn, thông tin người đăng nhập và ảnh đại diện mặc định. Các nút mở sản phẩm/kho, đơn hàng, thống kê, lịch sử, hóa đơn; chủ cửa hàng có thêm tài khoản nhân viên và phí giao hàng. Nội dung dài cuộn trong khung giấy, không kéo méo tài nguyên trang trí. Đăng nhập dùng frame `1:4` với tài nguyên vòng tay, biểu tượng và khung giấy hiện có; dùng chung cho khách và quản trị, điều hướng theo quyền sau xác thực.
+
+Hiện/ẩn mật khẩu và ghi nhớ email hoạt động; không lưu mật khẩu vào localStorage. Đăng nhập Google/Facebook/Apple và khôi phục mật khẩu tự động chưa có backend, nên khi bấm sẽ giải thích rõ; không giả lập đăng nhập thành công. Hóa đơn điện tử tiếp tục khóa khi chưa có nhà cung cấp.
+
+API lỗi không có JSON vẫn có thông báo dễ hiểu. Proxy phát triển trả 503 và `API_UNAVAILABLE` khi Express không chạy. Lỗi kiểm tra phiên đăng nhập được phân biệt với 401; có thử lại thay vì coi lỗi máy chủ là đã đăng xuất. Tài khoản, phí vận chuyển, thống kê, đơn hàng và chi tiết đơn có trạng thái tải/lỗi/thử lại. Kiểm thử `server/tests/admin-design.mjs` kiểm tra proxy thật khi backend tắt, lỗi đăng nhập, giữ dữ liệu biểu mẫu, quyền truy cập và tải lại các tab, kèm ảnh chụp desktop/mobile.
+
 Danh sách, chi tiết và giỏ hàng phân biệt đang tải, không có dữ liệu, không tìm thấy và lỗi API; có nút thử lại. Giỏ không tải phí vận chuyển khi chỉ xem cart. Checkout tải lại giá/kho khi chuyển từ cart. Lỗi upload hỏng/không đúng loại trả 400; lỗi hệ thống có mã hỗ trợ. Checkout giữ requestKey cho cùng payload khi thử lại sau lỗi mạng.

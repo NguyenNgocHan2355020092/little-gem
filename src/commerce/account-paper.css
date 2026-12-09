@@ -1,12 +1,12 @@
 .commerce.commerce-account { background: #fffefb; color: #5a5854; }
-.commerce-account > main { width: 100%; max-width: 1728px; padding: 162px 0 150px; margin: auto; }
+.commerce.commerce-account > main { width: 100%; max-width: 1728px; padding: 162px 0 150px; margin: auto; }
 .account-paper { position: relative; width: min(1231px, 76%); margin: 0 auto; }
 .account-paper-sheet { position: relative; min-height: 660px; border: 18px solid #5a5854; background: #fff8ea; box-shadow: 0 0 18px 12px #5a58545c; padding: 36px 59px 30px; }
 .paper-roller { position: absolute; top: -94px; height: calc(100% + 198px); width: 171px; pointer-events: none; }
 .paper-roller-left { left: -121px; }
 .paper-roller-right { right: -111px; }
-.commerce-account h1 { font: 400 54px/1.5 'Bona Nova SC', serif; color: #9a7f62; margin: 0 0 16px; }
-.commerce-account button { background: #9a7f62; border-color: #9a7f62; border-radius: 12px; min-height: 44px; }
+.commerce.commerce-account h1 { font: 400 54px/1.5 'Bona Nova SC', serif; color: #9a7f62; margin: 0 0 16px; }
+.commerce.commerce-account button { background: #9a7f62; border-color: #9a7f62; border-radius: 12px; min-height: 44px; }
 .commerce-account button.secondary { background: #fffefb; color: #393831; border-color: #dcd5ca; }
 .commerce-account input, .commerce-account select, .commerce-account textarea { border: 1px solid #dcd5ca; border-radius: 0; color: #757066; background: white; }
 .admin-identity { display: grid; grid-template-columns: minmax(0, 530px) 175px; justify-content: space-between; gap: 24px; max-width: 932px; margin-bottom: 28px; }
@@ -25,30 +25,30 @@
 .auth-art > img { width: 188px; height: auto; }
 .auth-art::after { content: ''; position: absolute; right: 0; top: 72px; bottom: 69px; width: 2px; background: #b5afa4; }
 .auth-form { width: min(391px, 80%); margin: 65px auto 40px; }
-.commerce .auth-form h1 { font-size: 48px; text-align: center; margin-bottom: 54px; }
+.commerce.commerce-account .auth-form h1 { font-size: 48px; text-align: center; margin-bottom: 34px; }
 .commerce .auth-form label { font-size: 15px; font-weight: 300; }
 .commerce .auth-form input { background: transparent; border: 0; border-bottom: 1px solid #9a7f62; padding: 8px 0; }
 .auth-password { position: relative; }
 .commerce .auth-password input { padding-right: 32px; }
-.commerce .auth-eye { position: absolute; right: 0; bottom: 5px; padding: 4px; min-height: 24px; background: transparent; border: 0; }
+.commerce.commerce-account .auth-eye { position: absolute; right: 0; bottom: 5px; padding: 4px; min-height: 24px; background: transparent; border: 0; }
 .auth-eye img { width: 16px; height: 16px; }
 .commerce .auth-submit { display: block; width: 220px; margin: 30px auto 16px; font: 400 20px 'Bona Nova SC', serif; }
 .auth-links { text-align: center; font-size: 14px; }
 .auth-social { display: flex; justify-content: center; gap: 32px; margin: 12px 0; }
-.commerce .auth-social button { background: transparent; border: 0; padding: 0; min-height: 30px; }
+.commerce.commerce-account .auth-social button { background: transparent; border: 0; padding: 0; min-height: 30px; }
 .auth-social img { width: 30px; height: 30px; }
-.commerce .auth-forgot { display: block; background: transparent; color: #5a5854; border: 0; padding: 0; margin-left: auto; font-size: 10px; min-height: 24px; }
+.commerce.commerce-account .auth-forgot { display: block; background: transparent; color: #5a5854; border: 0; padding: 0; margin-left: auto; font-size: 10px; min-height: 24px; }
 .request-state { margin: 16px 0; padding: 16px; background: #f6f3ed; border-left: 3px solid #9a7f62; }
 .request-state p { margin: 0 0 8px; }
 @media(max-width: 1000px) {
-  .commerce-account > main { padding: 90px 0; }
+  .commerce.commerce-account > main { padding: 90px 0; }
   .account-paper { width: 82%; }
   .account-paper-sheet { padding: 28px; border-width: 10px; }
   .paper-roller { width: 75px; top: -42px; height: calc(100% + 88px); }
   .paper-roller-left { left: -48px; } .paper-roller-right { right: -44px; }
   .admin-identity { grid-template-columns: minmax(0,1fr) 110px; }
   .admin-identity img { width: 110px; height: 110px; }
-  .commerce-account h1 { font-size: 36px; }
+  .commerce.commerce-account h1 { font-size: 36px; }
   .auth-art > img { width: 140px; }
 }
 @media(max-width: 650px) {
@@ -63,5 +63,5 @@
   .auth-art { padding: 28px 0 0; } .auth-art > img { width: 65px; }
   .auth-art::after { display: none; }
   .auth-form { margin: 20px auto 32px; width: 84%; }
-  .commerce .auth-form h1 { font-size: 36px; margin-bottom: 24px; }
+  .commerce.commerce-account .auth-form h1 { font-size: 36px; margin-bottom: 24px; }
 }
