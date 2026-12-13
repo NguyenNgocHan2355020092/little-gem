@@ -1,7 +1,9 @@
+import { ProductImages } from "./ProductImages";
 import { AdminPrograms } from "./AdminPrograms";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, formatMoney, type User } from "./api";
 import { Link, OrderList } from "./CommerceApp";
+import { elementOptions } from "../page2/product-data";
 const emptyProduct = {
   code: "",
   slug: "",
@@ -10,7 +12,7 @@ const emptyProduct = {
   category: "bracelet",
   element: "thuy",
   material: "",
-  listPrice: 0,
+  listPrice: null as number | null,
   salePrice: null as number | null,
   status: "draft",
   images: [] as any[],
@@ -84,6 +86,40 @@ export function Admin({ user }: { user: User | null }) {
     </>
   );
 }
+const priceFormat = new Intl.NumberFormat("vi-VN");
+
+function VndPriceInput({ name, value }: {
+  name: "listPrice" | "salePrice";
+  value: number | null;
+}) {
+  return (
+    <input
+      name={name}
+      type="text"
+      inputMode="numeric"
+      required={name === "listPrice"}
+      placeholder={name === "salePrice" ? "Để trống nếu không giảm" : undefined}
+      defaultValue={value === null ? "" : priceFormat.format(value)}
+      onChange={event => {
+        const input = event.currentTarget;
+        const digits = input.value.replaceAll(".", "").trim();
+        const price = Number(digits);
+        if (!/^\d*$/.test(digits) || (digits && (price < 1 || price > 9_999_999_999))) {
+          input.setCustomValidity("Nhập giá từ 1 đến 9.999.999.999 VND, chỉ dùng số và dấu chấm.");
+          return;
+        }
+        input.setCustomValidity("");
+        // Keep the cursor beside the same digits when a separator appears or disappears.
+        const trailing = input.value.slice(input.selectionStart ?? input.value.length).replaceAll(".", "").length;
+        input.value = digits ? priceFormat.format(price) : "";
+        let caret = Math.max(0, input.value.length - trailing - Math.floor(trailing / 3));
+        if ((event.nativeEvent as InputEvent).inputType === "deleteContentForward" && input.value[caret] === ".") caret++;
+        input.setSelectionRange(caret, caret);
+      }}
+    />
+  );
+}
+
 function Products() {
   const [stockEdit, setStockEdit] = useState<any>(null);
   const [rows, setRows] = useState<any[]>([]);
@@ -91,6 +127,7 @@ function Products() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const load = () =>
     api<any[]>("/admin/products")
       .then(setRows)
@@ -100,15 +137,24 @@ function Products() {
   }, []);
   const field = (name: string, value: unknown) =>
     setEdit((old: any) => ({ ...old, [name]: value }));
-  async function save(e: FormEvent) {
+  async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busy || uploading) return;
+    const data = new FormData(e.currentTarget);
+    const readPrice = (name: string) => Number(String(data.get(name)).replaceAll(".", ""));
+    const listPrice = readPrice("listPrice");
+    const salePrice = data.get("salePrice") ? readPrice("salePrice") : null;
+    if (salePrice !== null && salePrice >= listPrice) {
+      setError("Giá giảm phải nhỏ hơn giá niêm yết.");
+      return;
+    }
     setBusy(true);
     setError("");
     try {
       await api(
         "/admin/products" + (edit.id ? "/" + edit.id : ""),
         edit.id ? "PUT" : "POST",
-        edit,
+        { ...edit, listPrice, salePrice },
       );
       setEdit(null);
       setNotice("Đã lưu sản phẩm. Tồn kho được cập nhật riêng và có lịch sử.");
@@ -203,7 +249,7 @@ function Products() {
                         api("/admin/products/" + row.id)
                           .then((p) => {
                             if (p.currency !== "VND") {
-                              p.listPrice = 0;
+                              p.listPrice = null;
                               p.salePrice = null;
                             }
                             setEdit(p);
@@ -248,7 +294,7 @@ function Products() {
         </>
       ) : (
         <form onSubmit={save}>
-          <fieldset disabled={busy}>
+          <fieldset disabled={busy || uploading}>
           <h2>{edit.id ? "Sửa sản phẩm" : "Sản phẩm mới"}</h2>
           {edit.currency && edit.currency !== "VND" && (
             <p className="notice">
@@ -281,30 +327,11 @@ function Products() {
             </label>
             <label>
               Giá niêm yết VND
-              <input
-                type="number"
-                min={1}
-                step={1}
-                max={9999999999}
-                required
-                value={edit.listPrice}
-                onChange={(e) => field("listPrice", Number(e.target.value))}
-              />
+              <VndPriceInput name="listPrice" value={edit.listPrice} />
             </label>
             <label>
-              Giá giảm VND (để trống nếu không giảm)
-              <input
-                type="number"
-                min={1}
-                step={1}
-                value={edit.salePrice ?? ""}
-                onChange={(e) =>
-                  field(
-                    "salePrice",
-                    e.target.value ? Number(e.target.value) : null,
-                  )
-                }
-              />
+              Giá giảm VND
+              <VndPriceInput name="salePrice" value={edit.salePrice} />
             </label>
             <label>
               Phân loại
@@ -323,20 +350,8 @@ function Products() {
                 value={edit.element}
                 onChange={(e) => field("element", e.target.value)}
               >
-                {["kim", "moc", "thuy", "hoa", "tho"].map((v) => (
-                  <option key={v} value={v}>
-                    {
-                      (
-                        {
-                          kim: "Kim",
-                          moc: "Mộc",
-                          thuy: "Thủy",
-                          hoa: "Hỏa",
-                          tho: "Thổ",
-                        } as Record<string, string>
-                      )[v]
-                    }
-                  </option>
+                {elementOptions.map(({ value, label }) => (
+                  <option key={value} value={value}>{label}</option>
                 ))}
               </select>
             </label>
@@ -372,166 +387,12 @@ function Products() {
               </label>
             ))}
           </fieldset>
-          <fieldset>
-            <legend>Ảnh sản phẩm</legend>
-            <p>
-              Để bán cần đủ: ảnh danh sách, ảnh chính và ảnh nền. Ảnh cũ trong
-              đơn hàng vẫn được giữ khi thay ảnh mới.
-            </p>
-            {edit.images.map((image: any, index: number) => (
-              <div className="grid" key={index}>
-                <label>
-                  Vai trò
-                  <select
-                    value={image.role}
-                    onChange={(e) =>
-                      field(
-                        "images",
-                        edit.images.map((v: any, i: number) =>
-                          i === index
-                            ? { ...v, role: e.target.value, sort: 0 }
-                            : v,
-                        ),
-                      )
-                    }
-                  >
-                    <option value="default">Ảnh danh sách</option>
-                    <option value="main">Ảnh chính tách nền</option>
-                    <option value="background">Ảnh nền</option>
-                    <option value="detail">Ảnh chi tiết</option>
-                  </select>
-                </label>
-                <label>
-                  Đường dẫn ảnh
-                  <input
-                    value={image.url}
-                    required
-                    onChange={(e) =>
-                      field(
-                        "images",
-                        edit.images.map((v: any, i: number) =>
-                          i === index ? { ...v, url: e.target.value } : v,
-                        ),
-                      )
-                    }
-                  />
-                </label>
-                <label>
-                  Mô tả ảnh
-                  <input
-                    value={image.alt}
-                    required
-                    onChange={(e) =>
-                      field(
-                        "images",
-                        edit.images.map((v: any, i: number) =>
-                          i === index ? { ...v, alt: e.target.value } : v,
-                        ),
-                      )
-                    }
-                  />
-                </label>
-                <label>
-                  Thứ tự
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={image.sort}
-                    disabled={image.role !== "detail"}
-                    onChange={(e) =>
-                      field(
-                        "images",
-                        edit.images.map((v: any, i: number) =>
-                          i === index
-                            ? { ...v, sort: Number(e.target.value) }
-                            : v,
-                        ),
-                      )
-                    }
-                  />
-                </label>
-                <label>
-                  Tải ảnh (tối đa 20 MB mỗi ảnh)
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    multiple={image.role === "detail"}
-                    disabled={busy}
-                    onChange={async (e) => {
-                      const files = Array.from(e.target.files || []);
-                      if (!files.length) return;
-                      // Allow selecting the same file again after a failed upload.
-                      e.currentTarget.value = "";
-                      const nextSort = Math.max(-1, ...edit.images.filter((v: any) => v.role === "detail").map((v: any) => v.sort)) + 1;
-                      if (edit.images.length + files.length - 1 > 103 || (image.role === "detail" && files.length > 1 && nextSort + files.length - 2 > 100)) {
-                        setError("Quá nhiều ảnh. Hãy giảm số ảnh chọn hoặc sắp xếp lại thứ tự ảnh chi tiết.");
-                        return;
-                      }
-                      setError("");
-                      field("images", edit.images.map((v: any, i: number) => i === index ? { ...v, uploadError: "", uploading: true } : v));
-                      setBusy(true);
-                      try {
-                        const failures: string[] = [];
-                        for (const [offset, f] of files.entries()) {
-                        try {
-                        if (f.size > 20 * 1024 * 1024) throw new Error("Ảnh vượt 20 MB. Hãy giảm dung lượng rồi chọn lại.");
-                        const form = new FormData();
-                        form.append("image", f);
-                        const result = await api("/admin/images", "POST", form);
-                        setEdit((old: any) => ({
-                          ...old,
-                          images: offset === 0 ? old.images.map((v: any, i: number) =>
-                            i === index ? { ...v, url: result.url } : v,
-                          ) : [...old.images, { role: "detail", url: result.url, alt: old.name || f.name, sort: nextSort + offset - 1 }],
-                        }));
-                        } catch (error) { failures.push(`${f.name}: ${(error as Error).message}`); }
-                        }
-                        if (failures.length) throw new Error(failures.join("; "));
-                      } catch (e) {
-                        setError((e as Error).message);
-                        setEdit((old: any) => ({ ...old, images: old.images.map((v: any, i: number) => i === index ? { ...v, uploadError: (e as Error).message } : v) }));
-                      } finally {
-                        setEdit((old: any) => old && ({ ...old, images: old.images.map((v: any, i: number) => i === index ? { ...v, uploading: false } : v) }));
-                        setBusy(false);
-                      }
-                    }}
-                  />
-                  {image.uploading && <span role="status">Đang tải ảnh…</span>}
-                  {image.uploadError && <span role="alert">{image.uploadError}</span>}
-                  {image.role === "detail" && <small>Có thể chọn nhiều ảnh. Ảnh đầu thay hàng này; các ảnh tiếp theo được thêm thành hàng mới. Ảnh tải thành công được giữ nếu có tệp khác lỗi.</small>}
-                </label>
-                <button
-                  type="button"
-                  onClick={() =>
-                    field(
-                      "images",
-                      edit.images.filter((_: any, i: number) => i !== index),
-                    )
-                  }
-                >
-                  Bỏ ảnh khỏi sản phẩm
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              onClick={() =>
-                field("images", [
-                  ...edit.images,
-                  {
-                    role: "detail",
-                    url: "",
-                    alt: edit.name,
-                    sort: edit.images.filter((i: any) => i.role === "detail")
-                      .length,
-                  },
-                ])
-              }
-            >
-              Thêm ảnh
-            </button>
-          </fieldset>
+          <ProductImages
+            images={edit.images}
+            productName={edit.name}
+            onChange={images => field("images", images)}
+            setUploading={setUploading}
+          />
           <fieldset>
             <legend>Câu chuyện sản phẩm</legend>
             {edit.story.map((block: any, index: number) => (
@@ -553,6 +414,8 @@ function Products() {
                 <label>
                   Nội dung
                   <textarea
+                    className="product-story-input"
+                    rows={10}
                     value={block.body}
                     onChange={(e) =>
                       field(

@@ -21,6 +21,7 @@ async function setup(t) {
     if (path === '/api/auth/me') { status = state.signedIn ? 200 : 401; data = state.signedIn ? { ...user, name: state.profile.name } : { message: 'Đăng nhập' }; }
     else if (path === '/api/auth/login') { state.signedIn = true; data = user; }
     else if (path === '/api/auth/register') { data = user; status = 201; }
+    else if (path === '/api/auth/demo-recovery') { status = 404; data = { message: 'Khôi phục thử nghiệm chưa được bật.' }; }
     else if (/^\/api\/auth\/oauth\/(google|facebook)\/start$/.test(path)) {
       status = 503; data = { code: 'OAUTH_DISABLED', message: 'Dịch vụ chưa khả dụng.' };
     }
@@ -226,16 +227,20 @@ test('checkout retains manual address when viewing payment methods and reloading
   assert.equal(await page.getByLabel('Phường/xã', { exact: true }).inputValue(), 'Phường khác');
   assert.equal(await page.getByLabel('Địa chỉ đã lưu', { exact: true }).inputValue(), '');
 });
-test('password recovery opens Figma screen and clearly blocks unconfigured email delivery', async t => {
+test('unavailable recovery explains the error and returns to an empty login form', async t => {
   const { page, state } = await setup(t); state.signedIn = false;
   await page.goto(base + '/login');
   await page.getByRole('button', { name: 'Quên mật khẩu?', exact: true }).click();
   await page.getByRole('heading', { name: 'Khôi phục mật khẩu', exact: true }).waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Tiếp tục — chưa khả dụng', exact: true }).isDisabled(), true);
-  await page.getByText('Khôi phục mật khẩu qua email chưa khả dụng.', { exact: false }).waitFor();
+  await page.getByLabel('Email/số điện thoại', { exact: true }).fill(user.email);
+  await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
+  await page.getByText('Khôi phục thử nghiệm chưa được bật.', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Chữ số 1', { exact: true }).count(), 0);
   await page.screenshot({ path: '/tmp/lg-recovery-desktop.png', fullPage: true });
   await page.getByRole('button', { name: 'Quay lại đăng nhập', exact: true }).click();
   await page.getByRole('heading', { name: 'Đăng nhập', exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Email', { exact: true }).inputValue(), '');
+  assert.equal(await page.getByLabel('Mật khẩu (ít nhất 12 ký tự)', { exact: true }).inputValue(), '');
 });
 
 test('shared header scale, circular uploaded avatar, and profile actions remain consistent', async t => {

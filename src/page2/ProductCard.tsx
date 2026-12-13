@@ -1,6 +1,7 @@
 import { useAddToCart } from "./useAddToCart";
 import { formatMoney } from "../commerce/api";
 import type { Product } from "./product-data";
+import { ElementDot } from "./ElementDot";
 import { navigate } from "./navigation";
 
 export function ProductCard({
@@ -88,10 +89,7 @@ export function ProductCard({
           )}
         </div>
         <div className="fg-ac1a2afa0e">
-          <div
-            className="fg-cd40c7ac98"
-            style={{ backgroundColor: product.menh.color }}
-          />
+          <ElementDot className="fg-cd40c7ac98" product={product} />
           <p className="fg-132961d59b">{product.menh.label}</p>
         </div>
       </div>

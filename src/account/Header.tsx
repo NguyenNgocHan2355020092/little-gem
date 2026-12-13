@@ -35,7 +35,7 @@ export default function Header({
         event.preventDefault();
         if (query.trim()) navigate('/search?q=' + encodeURIComponent(query.trim()));
       }} onKeyDown={event => { if (event.key === 'Escape') closeSearch(); }}>
-        <input autoFocus type="text" aria-label="Từ khóa tìm kiếm" placeholder="Tên sản phẩm, phân loại, mệnh…" value={query} onChange={event => setQuery(event.target.value)} />
+        <input autoFocus type="text" aria-label="Từ khóa tìm kiếm" placeholder="Tên, chất liệu, phân loại, mệnh…" value={query} onChange={event => setQuery(event.target.value)} />
         <button type="button" aria-label="Đóng tìm kiếm" onClick={closeSearch}>×</button>
       </form>}
       <div className="a2-d1d17f4f1" data-node-id="151:387" />

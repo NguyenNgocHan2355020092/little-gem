@@ -1,16 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MotionConfig, motion, useMotionValue } from 'motion/react';
 import { useProducts } from './useProducts';
 import type { Product } from './product-data';
+import { relatedProducts } from './product-search.mjs';
 import { navigate } from './navigation';
 
 export function MiniProductList({ scale, product }: { scale: number; product: Product }) {
-  const [open, setOpen] = useState(false);
+  const [panel, setPanel] = useState<'idle' | 'open' | 'closed'>('idle');
+  const open = panel === 'open';
   const [height, setHeight] = useState(window.innerHeight);
   const [selected, setSelected] = useState<string | null>(null);
-  const { products, loading, error, retry } = useProducts({ category: product.category, element: product.elementCode });
-  const items = products.filter(item => item.category === product.category && !!product.elementCode && item.elementCode === product.elementCode && item.id !== product.id).map(product => ({ id: product.id, slug: product.slug, name: product.name, src: product.mainPic }));
+  // Fetch across categories and elements only on the first open for this product.
+  const { products, loading, error, retry } = useProducts(panel === 'idle' ? null : {});
+  const items = useMemo(() => relatedProducts(products, product), [products, product]);
   const viewport = useRef<HTMLDivElement>(null);
   const column = useRef<HTMLDivElement>(null);
   const [minY, setMinY] = useState(0);
@@ -46,7 +49,7 @@ export function MiniProductList({ scale, product }: { scale: number; product: Pr
   }, [open, scale, y, minY]);
   const viewportHeight = height / scale;
   const showMain = () => {
-    navigate('/collections/' + product.category + '?element=' + encodeURIComponent(product.elementCode || '') + '&exclude=' + encodeURIComponent(product.id));
+    navigate('/recommendations?from=' + encodeURIComponent(product.slug));
   };
   return createPortal(<aside className="page2-mini-fixed" aria-label="Danh sách sản phẩm thu gọn"
     style={{ left: Math.max(0, (document.documentElement.clientWidth - 1728 * scale) / 2), width: 276 * scale, height }}>
@@ -75,19 +78,19 @@ export function MiniProductList({ scale, product }: { scale: number; product: Pr
               }}
               whileHover={{ scale: 1.22 }} whileFocus={{ scale: 1.22 }}
               transition={{ type: 'spring', duration: 1.0220937728881836, bounce: .2 }}>
-              <img src={item.src} alt="" draggable={false} />
+              <img src={item.mainPic} alt="" draggable={false} loading="lazy" />
             </motion.button>)}
           </motion.div>
           </MotionConfig>
         </motion.div>
       </div>
       <button className="page2-mini-toggle" aria-label={open ? 'Đóng danh sách sản phẩm' : 'Mở danh sách sản phẩm'}
-        aria-expanded={open} onClick={() => setOpen(value => !value)}
+        aria-expanded={open} onClick={() => setPanel(open ? 'closed' : 'open')}
         style={{ top: Math.max(100, Math.min(463, viewportHeight / 2 - 82.5)) }}>
         <img src="/assets/page2/246-485-imgUnion1.svg" alt="" />
         <span>{open ? 'ĐÓNG' : 'MỞ'}</span>
       </button>
-      <motion.button className="page2-mini-show" onClick={showMain} disabled={!open || !product.elementCode} tabIndex={open ? 0 : -1}
+      <motion.button className="page2-mini-show" onClick={showMain} disabled={!open || !items.length} tabIndex={open ? 0 : -1}
         initial={false} animate={{ opacity: open ? 1 : 0, y: open ? 0 : 22 }}
         transition={{ duration: .3, ease: 'easeOut' }} aria-hidden={!open}>
         <img src="/assets/page2/mini-show-main.svg" alt="" /><span>Xem ở phần chính</span>

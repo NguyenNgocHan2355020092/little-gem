@@ -10,7 +10,9 @@ Hoàn thiện ngày 10/12/2026 trong ứng dụng `little-gem/`. Không thay d�
 - Danh sách/trang chủ có thông báo tải, trống và lỗi kèm thử lại. API lỗi ở chi tiết không còn bị báo nhầm là không tồn tại; 404 có đường về trang chủ.
 - Chi tiết có tên, ảnh, chất liệu, giá VND, mô tả, tồn kho; nút mua bị vô hiệu hóa khi hết hàng. Nếu chưa nhập mô tả thì hiển thị thông báo rõ; không tạo nội dung thay cho chủ cửa hàng. Không hiển thị vùng ảnh chi tiết rỗng.
 - Bố cục chi tiết tự tăng chiều cao theo tên/chất liệu dài; giá bán và giá gốc không chồng nhau. Giữ phong cách và cơ chế thu phóng artboard hiện có.
-- Danh sách sản phẩm nhỏ lấy dữ liệu thật qua `/api` cả khi không có biến môi trường frontend. Cuộn/kéo có giới hạn đầu/cuối.
+- Lần đầu mở danh sách nhỏ trên trang chi tiết, ứng dụng tải danh mục công khai qua `/api/products`. Sản phẩm được gợi ý nếu **cùng mệnh**, **cùng phân loại** hoặc **trùng ít nhất hai từ khóa chất liệu khác nhau**. Danh sách giữ thứ tự của cửa hàng, bỏ qua sản phẩm đang xem và chỉ hiển thị mỗi sản phẩm một lần.
+- Khi đối chiếu chất liệu, ứng dụng so sánh nguyên từ, bỏ qua dấu tiếng Việt, chữ hoa thường và từ nối như “và”, “với”, “kết hợp”. “Ngọc trai và gỗ hương” khớp với “ngọc hoà điền và gỗ mộc” nhờ hai từ “ngọc” và “gỗ”.
+- Nút “Xem ở phần chính” mở cùng danh sách tại `/recommendations?from=<slug>`. Khách có thể lọc thêm theo mệnh, tải lại trang hoặc dùng nút quay lại. Bộ lọc danh mục và bộ sưu tập vẫn hoạt động như trước.
 
 ## API
 

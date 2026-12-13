@@ -6,6 +6,7 @@ import { ProductStory } from "./ProductStory";
 import { ProductGallery } from "./ProductGallery";
 import { MiniProductList } from "./MiniProductList";
 import type { Product } from "./product-data";
+import { ElementDot } from "./ElementDot";
 
 export default function ProductDetail({
   product,
@@ -57,10 +58,7 @@ export default function ProductDetail({
             )}
           </div>
           <div className="fg-6ea0bbc8f2">
-            <div
-              className="fg-4f1a5a236f"
-              style={{ backgroundColor: product.menh.color }}
-            />
+            <ElementDot className="fg-4f1a5a236f" product={product} />
             <p className="fg-5532f145f0">{product.menh.label}</p>
           </div>
         </div>

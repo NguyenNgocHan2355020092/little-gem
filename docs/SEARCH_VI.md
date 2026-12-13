@@ -2,7 +2,9 @@
 
 Bấm icon tìm kiếm trên header, nhập từ khóa, nhấn Enter hoặc nút tìm kiếm. Ô nhập màu trắng, bo tròn hai đầu; Escape hoặc nút × đóng ô nhập. Trên màn hình nhỏ, ô nhập tạm thay vị trí logo và các công cụ để nằm trọn trong header.
 
-`/search?q=...` dùng lại ProductListing và ProductCard, không có bộ chọn phân loại đầu trang. Tìm chuỗi con theo tên sản phẩm, tên phân loại tiếng Việt hoặc mệnh; không phân biệt hoa thường, dấu tiếng Việt và khoảng trắng thừa. “Thuỷ” và “Thủy” cho cùng kết quả. Lọc trên toàn bộ danh sách công khai API đang trả về, trước khi chia lượt Xem thêm; không thay đổi database/API.
+`/search?q=...` tìm trong tên sản phẩm, chất liệu, tên phân loại tiếng Việt và mệnh. Tìm kiếm bỏ qua chữ hoa, dấu tiếng Việt và khoảng trắng thừa. “Thuỷ” và “Thủy” cho cùng kết quả. Bộ lọc mệnh và từ khóa được áp dụng trước khi chia trang bằng nút **Xem thêm**.
+
+Một sản phẩm có chất liệu “Ngọc Hoà điền và gỗ trầm hương” xuất hiện khi tìm “ngọc”, “gỗ” hoặc “tram huong”. Với “gỗ” và “đá”, tìm theo từ riêng để tránh khớp nhầm “ngọc” hay “dây chuyền” sau khi bỏ dấu.
 
 Header chung được render vào body bằng portal để position: fixed hoạt động ngoài các artboard có transform/zoom. Giỏ hàng, đơn hàng, tài khoản và trang chủ giữ liên kết hiện có.
 

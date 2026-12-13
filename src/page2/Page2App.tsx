@@ -21,7 +21,8 @@ export function Page2App() {
   const artboard = useRef<HTMLDivElement>(null);
   const [artHeight, setArtHeight] = useState(2363);
   const path = location.split('?')[0];
-  const collection = new URLSearchParams(location.split('?')[1]).get('collection') === 'justArrived' ? 'justArrived' : 'bestSelling';
+  const params = new URLSearchParams(location.split('?')[1]);
+  const collection = params.get('collection') === 'justArrived' ? 'justArrived' : 'bestSelling';
   const category = path.split('/')[2] as ProductCategory;
   const isCategory = path.startsWith('/collections/') && path !== '/collections/featured';
   const isFeatured = path === '/collections/featured';
@@ -95,7 +96,8 @@ export function Page2App() {
                 <a href="/">Về trang chủ</a></div>
               : product ? <ProductDetail key={product.id} product={product} scale={scale} />
                 : <div className="page2-message" role="status"><p>Không tìm thấy sản phẩm.</p><a href="/">Về trang chủ</a></div>)
-            : path === "/search" ? <ProductListing search={new URLSearchParams(location.split("?")[1]).get("q")?.trim() || ""} allowDetail nodeId="search-results" />
+            : path === "/search" ? <ProductListing search={params.get("q")?.trim() || ""} allowDetail nodeId="search-results" />
+            : path === "/recommendations" ? <ProductListing relatedTo={params.get("from") || ""} allowDetail nodeId="recommendations" />
             : isFeatured ? <ProductList1 collection={collection} />
               : isCategory ? <ProductList2 category={category} /> : <Home />}
         </div>

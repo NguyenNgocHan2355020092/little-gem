@@ -67,6 +67,40 @@ test('registration, wrong password, successful login and logout', async t => {
   await page.waitForURL('**/login');
   assert.equal(state.signedIn, false);
   assert.equal(await page.getByRole('button', { name: 'Đăng xuất', exact: true }).count(), 0);
+  const form = page.locator('.live-auth.login form');
+  await page.locator('.account-scene[data-phase="settled"] .login').waitFor();
+  assert.equal(await form.getAttribute('autocomplete'), 'off');
+  const email = form.getByLabel('Email', { exact: true });
+  const password = form.getByLabel('Mật khẩu (ít nhất 12 ký tự)', { exact: true });
+  assert.equal(await email.inputValue(), '');
+  assert.equal(await password.inputValue(), '');
+  assert.equal(await email.getAttribute('autocomplete'), 'off');
+  assert.notEqual(await password.getAttribute('autocomplete'), 'current-password');
+  // Simulate a password manager filling both inputs before the user enters the form.
+  await form.evaluate(form => {
+    for (const input of form.querySelectorAll('input[name]')) {
+      input.value = input.type === 'email' ? 'owner@example.test' : crypto.randomUUID();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+  assert.equal(await email.inputValue(), '');
+  assert.equal(await password.inputValue(), '');
+  await login(page);
+  await page.waitForURL(base + '/');
+});
+test('profile and address fields have no inner focus ring', async t => {
+  const { page, state } = await setup(t);
+  state.signedIn = true;
+  for (const path of ['/account/edit', '/account/address']) {
+    await page.goto(base + path);
+    await page.locator('.account-scene[data-phase="settled"] .live-account').waitFor();
+    const fields = page.locator('.live-account input:not([type="hidden"]), .live-account select');
+    assert.ok(await fields.count() >= 5);
+    for (const field of await fields.all()) {
+      await field.focus();
+      assert.equal(await field.evaluate(el => getComputedStyle(el).outlineStyle), 'none');
+    }
+  }
 });
 test('duplicate registration error clears when switching to login; locked user stays signed out', async t => {
   const { page, state } = await setup(t); state.duplicate = true;

@@ -32,12 +32,12 @@ async function setup(t) {
       state.queries.push(url.searchParams);
       if (state.delay) await new Promise(resolve => setTimeout(resolve, state.delay));
       status = state.failList ? 503 : 200;
-      data = state.failList ? { message: 'Service unavailable' } : (state.empty ? [] : products).filter(product =>
+      data = state.failList ? { message: 'Service unavailable' } : (state.empty ? [] : state.products ?? products).filter(product =>
         (!url.searchParams.get('category') || product.category === url.searchParams.get('category')) &&
         (!url.searchParams.get('collection') || product.collections.includes(url.searchParams.get('collection'))) &&
         (!url.searchParams.get('element') || product.elementCode === url.searchParams.get('element')));
     } else if (url.pathname.startsWith('/api/products/')) {
-      data = products.find(product => url.pathname === '/api/products/' + product.slug);
+      data = (state.products ?? products).find(product => url.pathname === '/api/products/' + product.slug);
       if (data && state.longDetail) data = { ...data, name: 'Vòng tay đá tự nhiên chế tác thủ công '.repeat(5), material: 'Đá tự nhiên '.repeat(20) };
       status = state.failDetail ? 503 : data ? 200 : 404;
       if (status !== 200) data = { message: 'Unavailable' };
@@ -46,6 +46,32 @@ async function setup(t) {
   });
   return { page, state };
 }
+test('all five element dots use the palette even when legacy colors are transparent', async t => {
+  const { page, state } = await setup(t);
+  const palette = [
+    ['kim', 'Kim', 'rgb(254, 246, 228)'], ['moc', 'Mộc', 'rgb(96, 143, 89)'],
+    ['thuy', 'Thủy', 'rgb(67, 96, 171)'], ['hoa', 'Hỏa', 'rgb(160, 48, 48)'],
+    ['tho', 'Thổ', 'rgb(137, 97, 51)'],
+  ];
+  state.products = palette.map(([elementCode, label], i) => ({
+    ...products[i], elementCode, menh: { label, color: 'transparent' },
+    material: i === 1 ? 'Ngọc Hoà điền và gỗ trầm hương' : 'Đá thạch anh',
+  }));
+  await page.goto(base + '/collections/bracelet');
+  const cards = page.locator('.page2-product-card');
+  await cards.nth(4).waitFor();
+  const colors = await cards.locator('.fg-cd40c7ac98').evaluateAll(dots => dots.map(dot => getComputedStyle(dot).backgroundColor));
+  assert.deepEqual(colors, palette.map(row => row[2]));
+  await page.getByRole('button', { name: 'Mở tìm kiếm' }).click();
+  const search = page.getByLabel('Từ khóa tìm kiếm');
+  await search.fill('gỗ');
+  await search.press('Enter');
+  await page.locator('.page2-search-results .page2-product-card').waitFor();
+  assert.equal(await cards.count(), 1);
+  await cards.getByText('Vòng thử 2').click();
+  const dot = page.locator('.page2-product-summary .fg-4f1a5a236f');
+  assert.equal(await dot.evaluate(el => getComputedStyle(el).backgroundColor), palette[1][2]);
+});
 test('list pagination, element filtering, URL restore and category switching', async t => {
   const { page, state } = await setup(t);
   await page.goto(base + '/collections/bracelet');
@@ -105,14 +131,40 @@ test('detail includes stock, content, gallery and real mini list without env ove
   await page.getByRole('button', { name: 'Mở danh sách sản phẩm' }).click();
   await page.getByRole('button', { name: 'Vòng thử 2', exact: true }).hover();
   await page.mouse.wheel(0, 1400);
-  // The mini list matches the current element. Item 15 belongs to a different one.
-  assert.equal(await page.getByRole('button', { name: 'Vòng thử 15', exact: true }).count(), 0);
-  await page.getByRole('button', { name: 'Vòng thử 14', exact: true }).click();
-  await page.waitForURL('**/products/vong-14');
-  await page.goto(base + '/products/vong-15');
+  // Different element, same category. The last suggestion is still reachable.
+  await page.getByRole('button', { name: 'Vòng thử 15', exact: true }).click();
+  await page.waitForURL('**/products/vong-15');
   await page.getByText('Hết hàng', { exact: true }).first().waitFor();
   assert.equal(await page.getByRole('button', { name: 'Hết hàng', exact: true }).isDisabled(), true);
   await page.screenshot({ path: '/tmp/little-gem-catalog-detail.png', fullPage: true });
+});
+test('mini suggestions load once on demand, retry and match two material words without an element', async t => {
+  const { page, state } = await setup(t);
+  state.products = [
+    { ...products[0], elementCode: undefined, menh: { label: '', color: 'transparent' }, material: 'Đá aquamarine và vàng' },
+    { ...products[1], category: 'earrings', material: 'Đá aquamarine và ngọc trai' },
+    { ...products[2], category: 'necklace', material: 'Đá và bạc' },
+  ];
+  state.failList = true;
+  await page.goto(base + '/products/vong-1');
+  const open = page.getByRole('button', { name: 'Mở danh sách sản phẩm' });
+  await open.waitFor();
+  assert.equal(state.queries.length, 0);
+  await open.click();
+  const panel = page.getByRole('complementary', { name: 'Danh sách sản phẩm thu gọn' });
+  await panel.getByRole('alert').waitFor();
+  state.failList = false;
+  await panel.getByRole('button', { name: 'Thử lại' }).click();
+  const suggestion = panel.getByRole('button', { name: 'Vòng thử 2', exact: true });
+  await suggestion.waitFor();
+  assert.equal(await panel.locator('.page2-mini-product').count(), 1);
+  await panel.getByRole('button', { name: 'Đóng danh sách sản phẩm' }).click();
+  await open.click();
+  await suggestion.waitFor();
+  assert.equal(state.queries.length, 2);
+  await panel.getByRole('button', { name: 'Xem ở phần chính' }).click();
+  await page.getByRole('heading', { name: 'Sản phẩm liên quan đến “Vòng thử 1”' }).waitFor();
+  assert.equal(await page.locator('.page2-product-card').getAttribute('data-product-id'), '2');
 });
 test('detail distinguishes server failure from 404 and can retry', async t => {
   const { page, state } = await setup(t);

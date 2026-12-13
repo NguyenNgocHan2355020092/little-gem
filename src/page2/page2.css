@@ -30,6 +30,7 @@
 .page2-product-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; width: 382.5px; height: 466px; flex: 0 0 382.5px; }
 .page2-product-card .fg-2be1b2270e { pointer-events: none; }
 .page2-product-card .page2-card-cart { pointer-events: auto; }
+[data-element="kim"] { box-shadow: inset 0 0 0 1px rgb(0 0 0 / 24%); }
 .page2-card-cart { width: 18px; height: 18px; display: grid; place-items: center; font-size: 18px; line-height: 1; color: #9a7f62; }
 .page2-selector { position: absolute; width: 331px; z-index: 6; background: #fffefb; }
 .page2-selector-collection { left: 67px; top: 175px; }
@@ -89,7 +90,7 @@
 .page2-mini-show:disabled { pointer-events: none; }
 
 .page2-filter-bar { margin: 0 67px 28px; display: flex; align-items: center; gap: 28px; color: #765a3e; font: 400 20px/1.5 Montserrat, sans-serif; }
-.page2-filter-bar select { margin-left: 12px; padding: 10px 14px; min-width: 180px; border: 1px solid #9a7f62; border-radius: 4px; color: #765a3e; background: #fffefb; font: inherit; }
+.page2-filter-bar select { margin-left: 12px; padding: 10px 14px; min-width: 180px; border: 1px solid var(--field-border); border-radius: 4px; color: #765a3e; background: #fffefb; font: inherit; }
 .page2-product-grid > [role] { grid-column: 1 / -1; color: #765a3e; font: 400 20px/1.5 Montserrat, sans-serif; }
 .page2-retry { display: block; margin-top: 12px; padding: 8px 18px; border: 1px solid currentColor; border-radius: 4px; font: inherit; }
 

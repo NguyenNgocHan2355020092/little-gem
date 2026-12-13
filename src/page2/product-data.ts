@@ -7,9 +7,12 @@ export interface ProductFilter {
   collection?: ProductCollection;
   element?: ProductElement;
 }
-export const elementOptions: { value: ProductElement; label: string }[] = [
-  { value: "kim", label: "Kim" }, { value: "moc", label: "Mộc" },
-  { value: "thuy", label: "Thủy" }, { value: "hoa", label: "Hỏa" }, { value: "tho", label: "Thổ" },
+export const elementOptions: { value: ProductElement; label: string; color: string }[] = [
+  { value: "kim", label: "Kim", color: "#FEF6E4" },
+  { value: "moc", label: "Mộc", color: "#608F59" },
+  { value: "thuy", label: "Thủy", color: "#4360AB" },
+  { value: "hoa", label: "Hỏa", color: "#A03030" },
+  { value: "tho", label: "Thổ", color: "#896133" },
 ];
 
 export interface Product {

@@ -32,9 +32,11 @@
 .cart-product h2{font:400 34px/1.2 'Bona Nova SC',serif;color:#9a7f62;margin:8px 0}
 .cart-product>p{color:#776c60;font-size:16px}
 .cart-product .product-element{font-size:12px}
+.product-element{display:flex;align-items:center;gap:7px}
+.product-element>span{width:1em;height:1em;border-radius:50%;flex:none}
 .cart-product .cart-price{margin:36px 0 24px;color:#5a5854;font-size:21px}
 .cart-price del{margin-left:20px;color:#776c60;font-size:16px}
-.quantity-control{display:flex;align-items:center;width:130px;height:48px;border:1px solid #dcd5ca}
+.quantity-control{display:flex;align-items:center;width:130px;height:48px;border:1px solid var(--field-border)}
 .quantity-control button{width:40px;height:46px;flex:none}
 .quantity-control label{font-size:0;gap:0;width:50px}
 .customer-store .quantity-control input{border:0;background:transparent;text-align:center;padding:0;font-size:18px;appearance:textfield;-moz-appearance:textfield}
@@ -139,13 +141,14 @@
 .customer-store>main:has(.narrow){padding-left:24px;padding-right:24px}
 .customer-store .narrow{max-width:560px;margin:auto}
 .customer-store label{display:flex;flex-direction:column;gap:7px;font-size:12px;color:#776c60}
-.customer-store input,.customer-store select,.customer-store textarea{width:100%;min-width:0;border:1px solid #dcd5ca;background:#fff;color:#393831;padding:15px;font:inherit;border-radius:0}
+.customer-store input,.customer-store select,.customer-store textarea{width:100%;min-width:0;border:1px solid var(--field-border);background:#fff;color:#393831;padding:15px;font:inherit;border-radius:0}
 .customer-store button,.customer-store .customer-button{font:inherit;cursor:pointer}
 .customer-store .customer-button,.customer-store .narrow>form>button{display:block;text-align:center;text-decoration:none;background:#77624b;color:white;border:1px solid #77624b;padding:17px 24px;width:100%}
 .customer-store .customer-button.secondary{background:#fffefb;color:#393831;border-color:#dcd5ca}
 .customer-store button:disabled{opacity:.5;cursor:not-allowed}
 .customer-store [role=alert]{color:#982a23}
 .customer-store :focus-visible{outline:2px solid #9a7f62;outline-offset:4px}
+.customer-store :is(input,select,textarea):focus-visible{outline-color:var(--field-focus)}
 .customer-store>.account-header{position:relative;width:100%;height:66px;background:#5a5854}
 .customer-store>.account-header>[data-name=header]{width:min(1230px,90%);height:66px;margin:auto;position:relative}
 .customer-store>.account-header [data-name='Shopping tools']{left:auto;right:0;transform:translateY(-50%)}
@@ -168,6 +171,10 @@
 .live-account{position:relative;width:1728px;height:1030px;transform-origin:top left}
 .live-account>div{height:1117px}
 .customer-store .live-account input,.customer-store .live-account select{border:0;padding:0;background:transparent;font-size:15px}
+.customer-store .live-account :is(input,select):focus{outline:none}
+.customer-store .live-account :is([data-name$=" input"],[data-name$=" dropdown"]){border-color:var(--field-border)}
+.customer-store .live-account :is([data-name$=" input"],[data-name$=" dropdown"]):focus-within,
+.customer-store .live-account .address-recipient input:focus{border-color:var(--field-focus);box-shadow:inset 0 -1px var(--field-focus)}
 .live-account select{appearance:none}
 .live-account button{margin:0;border:0;padding:0}
 .live-account [data-name='English profile content']{overflow:auto}
@@ -177,9 +184,9 @@
 .saved-address button{text-decoration:underline}
 .avatar-upload{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
 .live-account [data-avatar] img{object-fit:cover;border-radius:50%}
-.live-account [data-avatar]:focus-within{outline:2px solid #9a7f62}
+.live-account [data-avatar]:has(input:focus-visible){outline:2px solid var(--field-focus);outline-offset:3px}
 .live-account [data-name='add address'] .address-recipient{position:absolute;top:148px;display:grid;grid-template-columns:1fr 1fr;gap:24px;width:1066px}
-.live-account .address-recipient input{background:white;border:1px solid #dcd5ca;padding:10px}
+.live-account .address-recipient input{background:white;border:1px solid var(--field-border);padding:10px}
 .live-account [data-name='Default address — checked']{top:235px}
 .live-account [data-name='Address form']>[data-name='Save or cancel']{top:280px}
 @media(max-width:1550px){.customer-store>main{margin-left:9%;margin-right:9%;padding-top:100px}.customer-store>main:has(.customer-account){margin:0}}
@@ -220,6 +227,7 @@
 /* Use the same 1728px design scale as the storefront on desktop. */
 @media(min-width:768px){
  .customer-store{width:1728px;margin:auto;zoom:var(--store-scale);overflow:clip}
+ .commerce-mode .account-design.fixed-store-header{zoom:var(--store-scale)}
  .customer-store>main{width:1418px;margin:auto;padding:112px 0 110px}
  .customer-store>main:has(.auth-space),.customer-store>main:has(.customer-account){width:100%;margin:0;padding:0}
  .customer-store>.account-header{height:66px;width:1728px}
@@ -278,7 +286,7 @@
  .live-account .profile-logout{margin-top:8px;padding:10px 28px}
 }
 
-.customer-store .live-auth input:not([type=checkbox]):focus{outline:none;box-shadow:none;border-bottom:1px solid #9a7f62}
+.customer-store .live-auth input:not([type=checkbox]):focus{outline:none;box-shadow:0 1px var(--field-focus);border-bottom:1px solid var(--field-focus)}
 @media(min-width:768px){
 .customer-store .live-auth h1,.live-auth .auth-social,.live-auth .auth-switch{left:708px;width:391px;text-align:center;white-space:normal}
 .customer-store .live-auth.register h1,.register .auth-social,.register .auth-switch{left:124px;width:391px;text-align:center}

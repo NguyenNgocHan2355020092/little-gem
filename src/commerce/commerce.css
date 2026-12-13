@@ -67,12 +67,16 @@ body.commerce-mode #root {
   width: 100%;
   padding: 10px;
   background: white;
-  border: 1px solid #a6987d;
+  border: 1px solid var(--field-border);
   border-radius: 4px;
   color: #30291f;
 }
 .commerce textarea {
   min-height: 90px;
+}
+.commerce .product-story-input {
+  min-height: 15rem;
+  resize: vertical;
 }
 .commerce button {
   font: inherit;
@@ -137,11 +141,12 @@ body.commerce-mode #root {
 }
 .commerce .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
   gap: 0 20px;
 }
 .commerce fieldset {
-  border: 1px solid #ded4c1;
+  min-width: 0;
+  border: 1px solid var(--field-border);
   padding: 15px;
   margin: 15px 0;
 }
@@ -172,6 +177,11 @@ body.commerce-mode #root {
   outline: 3px solid #5c79a8;
   outline-offset: 3px;
 }
+.commerce :is(input:not([type=checkbox]), select, textarea):focus {
+  outline: none;
+  border-color: var(--field-focus);
+  box-shadow: inset 0 -1px var(--field-focus);
+}
 @media print {
   .commerce header,
   .commerce button,
@@ -186,7 +196,7 @@ body.commerce-mode #root {
   }
 }
 .commerce .admin-product-thumbnail{width:64px;height:80px;object-fit:cover}
-.commerce .stock-editor{max-width:520px;padding:20px;border:1px solid #ded4c1;background:white;margin:20px 0}
+.commerce .stock-editor{max-width:520px;padding:20px;border:1px solid var(--field-border);background:white;margin:20px 0}
 .commerce .stock-editor button+button{margin-left:12px}
 
 .commerce img.program-preview {
@@ -196,4 +206,64 @@ body.commerce-mode #root {
   height: auto;
   aspect-ratio: 1728 / 786;
   object-fit: cover;
+}
+
+.commerce .product-images > p + p {
+  margin: 4px 0 12px;
+}
+.commerce .product-image-row {
+  border-top: 1px solid var(--field-border);
+  padding: 4px 0 16px;
+}
+.commerce .product-image-row .actions {
+  gap: 8px 12px;
+}
+.commerce .product-image-row .admin-product-thumbnail {
+  object-fit: contain;
+}
+.commerce .image-file {
+  position: relative;
+  margin: 0;
+  border: 1px solid #756140;
+  border-radius: 5px;
+  padding: 9px 16px;
+  background: #705a37;
+  color: white;
+  overflow: hidden;
+}
+.commerce .image-file input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.commerce .image-file:focus-within {
+  outline: 3px solid #5c79a8;
+  outline-offset: 3px;
+}
+.commerce fieldset:disabled .image-file {
+  opacity: 0.5;
+}
+.commerce .product-image-row .remove-image {
+  border: 0;
+  color: #982a23;
+  padding-inline: 0;
+  margin-left: auto;
+  text-decoration: underline;
+}
+.commerce .product-image-row small {
+  display: block;
+  margin-top: 8px;
+}
+.commerce .product-image-row [role="alert"] {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 540px) {
+  .commerce .product-image-row .actions > :is(label, button) {
+    width: 100%;
+    margin: 0;
+    text-align: center;
+  }
 }

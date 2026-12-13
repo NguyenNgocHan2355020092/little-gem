@@ -70,13 +70,30 @@ Các đường dẫn migration ở trên tính từ `little-gem 4.0`; từ thư 
 
 1. Đăng nhập chủ cửa hàng → `/admin` → Tài khoản → tạo nhân viên, hoặc cấp quyền bán hàng cho tài khoản đã đăng ký. Nhân viên không quản lý tài khoản/phí giao hàng.
 2. Phí giao hàng: nhập khu vực và mức phí VND, bật nhận đơn. Không tự có mức phí mẫu. Tên khu vực cần rõ và không chồng lấn; hiện khách chọn khu vực, chưa có tích hợp xác minh địa chỉ/đơn vị vận chuyển.
-3. Sản phẩm & kho: thêm SKU, tên, phiên âm, chất liệu, phân loại, mệnh, giá nguyên VND và ảnh. Sản phẩm mới có tồn 0.
-4. Ba ảnh bắt buộc để xuất bản: danh sách, ảnh chính, nền. Các ảnh chi tiết có thứ tự riêng. Upload hỗ trợ PNG/JPEG/WebP tới 8 MB, server kiểm tra và chuyển WebP; file có tên ngẫu nhiên, không ghi đè ảnh cũ.
+3. Trong **Sản phẩm & kho**, nhập SKU, tên, phiên âm, chất liệu, phân loại, mệnh, giá VND và ảnh. Có thể gõ hoặc dán `4000000` hay `4.000.000`. Hai ô giá tự tách hàng nghìn bằng dấu chấm và lưu số nguyên VND. Để trống giá giảm nếu sản phẩm bán theo giá niêm yết. Ô nội dung câu chuyện hiển thị 10 dòng và có thể kéo dài theo chiều dọc. Sản phẩm mới có tồn 0.
+4. Để xuất bản cần ảnh danh sách, ảnh chính và ảnh nền. Ảnh chi tiết có thứ tự riêng. Có thể chọn PNG, JPEG hoặc WebP từ máy hoặc Google Drive, tối đa 20 MB và 40 triệu điểm ảnh mỗi tệp. Máy chủ kiểm tra và lưu bản WebP với tên riêng, giữ nguyên ảnh cũ.
 5. Điều chỉnh kho: nhập số tăng/giảm và lý do. Thao tác tạo bút toán kho và nhật ký trong cùng transaction. Không sửa tay cột tồn kho.
 6. Chọn Best-selling/Just arrived thủ công. Có thể chọn cả hai hoặc không nhóm nào.
 7. Khách đăng ký/đăng nhập, thêm giỏ, chọn khu vực, nhập người nhận/địa chỉ, đặt COD. Tồn kho giảm ngay khi tạo đơn thành công. Chưa có cơ chế giữ hàng trong giỏ.
 8. Người bán xác nhận → chuẩn bị → giao đơn vị vận chuyển → giao thành công. Sau khi **thực nhận tiền COD**, bấm xác nhận nhận tiền. Giao thành công chưa tự tính là đã thu.
 9. Đơn còn chờ/xác nhận/chuẩn bị được hủy; kho hoàn đúng một lần. Sau khi giao vận chuyển, hệ thống chặn hủy. Đổi/trả sau giao chưa triển khai.
+
+## Chọn ảnh sản phẩm từ Google Drive
+
+Trong **Sản phẩm & kho**, chọn **Sửa / ảnh** hoặc **Thêm sản phẩm**. Bấm **Thêm ảnh** nếu cần dòng mới. Chọn vai trò, bấm **Chọn từ Google Drive**, chọn tài khoản đang dùng Drive và cấp quyền khi Google hỏi. Chọn ảnh, kiểm tra hình xem trước và mô tả, rồi bấm **Lưu sản phẩm**. Bạn vẫn có thể **Chọn từ máy**.
+
+Mỗi dòng ảnh danh sách, ảnh chính hoặc ảnh nền nhận một tệp. Với **Ảnh chi tiết**, bạn có thể chọn nhiều tệp. Ảnh đầu thay ảnh trên dòng hiện tại, các ảnh tiếp theo được thêm bên dưới. Nếu một tệp lỗi, hãy kiểm tra các dòng đã tải thành công trước khi thử lại. Hủy trình chọn sẽ giữ nguyên ảnh cũ.
+
+Trình duyệt tải từng ảnh đã chọn qua [Drive API](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/get) rồi gửi tệp đến `POST /api/admin/images`. Mã truy cập Google chỉ nằm trong bộ nhớ của biểu mẫu. Sản phẩm dùng bản sao trong `/uploads/`. Tệp Drive gốc có thể giữ riêng tư.
+
+### Cấu hình trên máy mới
+
+1. Trong cùng dự án Google Cloud với `GOOGLE_CLIENT_ID` của [OAuth web](OAUTH_LOCAL_VI.md), bật Google Drive API và Google Picker API. Thêm địa chỉ trang quản trị, ví dụ `http://localhost:5180`, vào **Authorized JavaScript origins**. Giữ nguyên các redirect URI của đăng nhập.
+2. Trong **Data Access**, khai báo [quyền truy cập từng tệp](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) `https://www.googleapis.com/auth/drive.file`. Nếu dự án ở chế độ **Testing**, thêm tài khoản Google của từng người bán cần dùng Drive vào **Audience → Test users**. Đăng nhập khách hàng vẫn chỉ yêu cầu thông tin hồ sơ.
+3. Tạo khóa trình duyệt theo [hướng dẫn Google Picker](https://developers.google.com/workspace/drive/picker/guides/web-picker-sample). Giới hạn khóa vào hai API trên và các website cần dùng, ví dụ `http://localhost:5180/*` cùng `https://docs.google.com/*`. Thêm từng địa chỉ khác nếu thực sự sử dụng.
+4. Đặt `GOOGLE_PICKER_API_KEY` trong `server/.env` rồi khởi động lại API. Chỉ chủ cửa hàng và nhân viên nhận cấu hình trình duyệt qua `GET /api/admin/images/drive-config`. Số dự án lấy từ phần đầu Client ID. Giữ `GOOGLE_CLIENT_SECRET` trên máy chủ.
+
+Nếu không mở được cửa sổ Google, cho phép cửa sổ bật lên cho trang quản trị và kiểm tra đúng giao thức, tên máy, cổng. Nếu một ảnh không tải được, kiểm tra quyền tải xuống của tài khoản đang dùng.
 
 ## Chương trình đặc biệt trên trang chủ
 
@@ -100,7 +117,7 @@ Trong `/admin`, chủ cửa hàng và nhân viên bán hàng chọn **Chương t
 
 Migration không đổi con số USD thành VND. Nó giữ các giao dịch USD nguyên trạng và chuyển sản phẩm USD cũ sang ngừng bán. Trong màn hình sửa sản phẩm cũ, nhập lại giá VND trước khi bán. Storefront chỉ lấy sản phẩm active bằng VND, có đủ ba ảnh chính.
 
-Các màu mệnh chưa có trong baseline được hiển thị bằng chữ và ô trong suốt; không tự bịa mã màu thiết kế. Có thể bổ sung sau khi có bảng màu chính thức.
+Giao diện dùng mã mệnh để hiển thị chấm màu bên cạnh tên mệnh, kể cả khi dữ liệu cũ thiếu màu. Bảng màu trong `src/page2/product-data.ts` gồm Kim `#FEF6E4`, Mộc `#608F59`, Thủy `#4360AB`, Hỏa `#A03030` và Thổ `#896133`.
 
 Giá/ảnh/tên trong đơn là bản chụp lúc mua. Sửa sản phẩm không thay đổi đơn cũ. Tiền được kiểm tra lại trên server; nếu giá hoặc phí thay đổi sau khi khách mở checkout, đơn bị chặn và yêu cầu tải lại để khách xác nhận tổng mới.
 

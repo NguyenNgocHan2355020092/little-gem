@@ -1,7 +1,8 @@
 import { SocialIcons } from "../components/SocialIcons";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { api, ApiError, formatMoney, readCart, saveCart, type User, type CustomerProfile } from "./api";
 import { navigate } from "../page2/navigation";
+import { ElementDot } from "../page2/ElementDot";
 import { Admin } from "./Admin";
 import "./commerce.css";
 import { OrderConfirmation, OnlinePayment } from "./PurchasePages";
@@ -27,12 +28,6 @@ export function Link({ to, children }: { to: string; children: ReactNode }) {
   );
 }
 export function CommerceApp({ path }: { path: string }) {
-  const [viewportWidth, setViewportWidth] = useState(document.documentElement.clientWidth);
-  useEffect(() => {
-    const resize = () => setViewportWidth(document.documentElement.clientWidth);
-    window.addEventListener("resize", resize);
-    return () => window.removeEventListener("resize", resize);
-  }, []);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [authPath, setAuthPath] = useState("");
@@ -42,11 +37,17 @@ export function CommerceApp({ path }: { path: string }) {
   const [recoveryStep, setRecoveryStep] = useState(0);
   useEffect(() => { if (path !== "/account/recovery") setRecoveryStep(0); }, [path]);
   const [loggingOut, setLoggingOut] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.body.classList.add("commerce-mode");
     document.documentElement.classList.add("commerce-mode");
+    // The search header is portalled to body, outside the scaled account page.
+    const resize = () => document.body.style.setProperty("--store-scale", String(Math.min(1, document.documentElement.clientWidth / 1728)));
+    resize();
+    window.addEventListener("resize", resize);
 
     return () => {
+      window.removeEventListener("resize", resize);
+      document.body.style.removeProperty("--store-scale");
       document.body.classList.remove("commerce-mode");
       document.documentElement.classList.remove("commerce-mode");
     };
@@ -105,7 +106,7 @@ export function CommerceApp({ path }: { path: string }) {
           <OnlinePayment />
         ));
   return (
-    <div className={path.startsWith("/admin") ? "commerce" : "customer-store"} style={{ "--store-scale": Math.min(1, viewportWidth / 1728) } as CSSProperties}>
+    <div className={path.startsWith("/admin") ? "commerce" : "customer-store"}>
       {path.startsWith("/admin") ? <header>
         <Link to="/">LITTLE GEM</Link>
         <nav>
@@ -173,6 +174,17 @@ function Auth({
   const [remember, setRemember] = useState(true);
   const [emailNotice, setEmailNotice] = useState("");
   const emailCheck = useRef(0);
+  const authForm = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (register) return;
+    // Leave no credentials in a login page restored from the browser's back/forward cache.
+    const clearLogin = () => {
+      authForm.current?.reset();
+      setRevealed(false);
+    };
+    window.addEventListener("pagehide", clearLogin);
+    return () => window.removeEventListener("pagehide", clearLogin);
+  }, [register]);
   const [width, setWidth] = useState(innerWidth);
   useEffect(() => { const resize = () => setWidth(innerWidth); window.addEventListener("resize", resize); return () => window.removeEventListener("resize", resize); }, []);
   const mounted = useRef(true);
@@ -227,6 +239,7 @@ function Auth({
       } else {
         const user = await api<User>("/auth/login", "POST", { ...data, remember });
         if (!mounted.current) return;
+        authForm.current?.reset();
         onLogin(user);
         navigate(productPath || (user.role === "customer" ? (returnTo === "/checkout" ? returnTo : "/") : "/admin"));
       }
@@ -240,10 +253,17 @@ function Auth({
   return <section data-account-ready className="auth-space" style={{ height: width < 768 ? 'auto' : 1030 * scale }}>
     <div className={'live-auth ' + (register ? 'register' : 'login')} style={{ transform: `scale(${scale})` }} data-node-id={register ? '41:924' : '1:4'}>
       <div className="auth-paper"><img className="auth-paper-image" src="/assets/figma/paper.svg" alt="" /><img className="auth-divider" src="/assets/figma/divider.svg" alt="" /><img className="auth-jewel" src={'/assets/figma/bracelet-' + (register ? 'register' : 'login') + '.svg'} alt="" />
-      <h1>{register ? 'Đăng ký' : 'Đăng nhập'}</h1><form onSubmit={submit} key={String(register)}>
+      <h1>{register ? 'Đăng ký' : 'Đăng nhập'}</h1>
+      <form ref={authForm} onSubmit={submit} key={String(register)} autoComplete={register ? "on" : "off"}
+        onInputCapture={event => {
+          // Some password managers fill saved credentials even with autocomplete off.
+          if (!register && event.target instanceof HTMLInputElement && event.target.name && !event.currentTarget.matches(':focus-within')) {
+            event.currentTarget.reset();
+          }
+        }}>
         {register && <label><span>Họ tên</span><input name="name" required maxLength={200} autoComplete="name" placeholder="Họ tên" /></label>}
-        <label><span>Email</span><input type="email" name="email" required maxLength={254} autoComplete="username" placeholder="Email" aria-describedby="auth-email-notice" onBlur={event => void checkEmail(event.currentTarget)} onChange={() => { emailCheck.current++; setEmailNotice(""); setError(""); }} /></label>
-        <label className="auth-password"><span>Mật khẩu (ít nhất 12 ký tự)</span><input type={revealed ? 'text' : 'password'} name="password" required minLength={12} maxLength={128} autoComplete={register ? 'new-password' : 'current-password'} placeholder="Mật khẩu" /><button type="button" aria-label={revealed ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} onClick={() => setRevealed(value => !value)}><img src={'/assets/figma/' + (revealed ? 'eye.svg' : 'eye-off.svg')} alt="" /></button></label>
+        <label><span>Email</span><input type="email" name="email" required maxLength={254} autoComplete={register ? 'username' : 'off'} placeholder="Email" aria-describedby="auth-email-notice" onBlur={event => void checkEmail(event.currentTarget)} onChange={() => { emailCheck.current++; setEmailNotice(""); setError(""); }} /></label>
+        <label className="auth-password"><span>Mật khẩu (ít nhất 12 ký tự)</span><input type={revealed ? 'text' : 'password'} name="password" required minLength={12} maxLength={128} autoComplete="new-password" placeholder="Mật khẩu" /><button type="button" aria-label={revealed ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} onClick={() => setRevealed(value => !value)}><img src={'/assets/figma/' + (revealed ? 'eye.svg' : 'eye-off.svg')} alt="" /></button></label>
         {register && <label className="auth-password"><span>Xác nhận mật khẩu</span><input name="confirmPassword" type={confirmationRevealed ? 'text' : 'password'} required minLength={12} maxLength={128} autoComplete="new-password" placeholder="Xác nhận mật khẩu" /><button type="button" aria-label={confirmationRevealed ? 'Ẩn xác nhận mật khẩu' : 'Hiện xác nhận mật khẩu'} onClick={() => setConfirmationRevealed(value => !value)}><img src={'/assets/figma/' + (confirmationRevealed ? 'eye.svg' : 'eye-off.svg')} alt="" /></button></label>}
         {!register && <><button type="button" className="auth-forgot" onClick={() => navigate('/account/recovery')}>Quên mật khẩu?</button><label className="remember"><input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} />Ghi nhớ đăng nhập</label></>}
         <button className="auth-submit" disabled={busy} aria-label={register ? 'Đăng ký' : 'Đăng nhập'}>{busy ? 'Đang xử lý…' : (register ? 'Đăng ký' : 'Đăng nhập')}</button>
@@ -443,7 +463,9 @@ function Cart({ user, checkout }: { user: User | null; checkout: boolean }) {
   const summary = <aside className="order-summary">
     <h2>{checkout ? 'Sản phẩm của bạn' : 'Tóm tắt đơn hàng'}</h2><p className="eyebrow">{count} sản phẩm</p>
     {checkout && <div className="summary-products">{selected.map(line => <div className="summary-product" key={line.productId}>
-      {line.product && <img src={line.product.cardPic} alt={line.product.name} />}<div><small>{categoryName(line.product?.category)}</small><h3>{line.product?.name || 'Sản phẩm không còn bán'}</h3><p>{line.product?.material}</p><p style={{ color: line.product?.menh?.color }}>{line.product?.menh?.label}</p><p>Số lượng: {line.quantity}</p></div><span>{formatMoney((line.product?.salePrice || 0) * line.quantity)}</span>
+      {line.product && <img src={line.product.cardPic} alt={line.product.name} />}<div><small>{categoryName(line.product?.category)}</small><h3>{line.product?.name || 'Sản phẩm không còn bán'}</h3><p>{line.product?.material}</p>
+        {line.product?.menh && <p className="product-element"><ElementDot product={line.product} />{line.product.menh.label}</p>}
+        <p>Số lượng: {line.quantity}</p></div><span>{formatMoney((line.product?.salePrice || 0) * line.quantity)}</span>
     </div>)}</div>}
     <dl><div><dt>Tạm tính</dt><dd>{formatMoney(checkout ? subtotal : original)}</dd></div>{!checkout && <div className="savings"><dt>Tiết kiệm</dt><dd>−{formatMoney(original - subtotal)}</dd></div>}<div><dt>Phí giao hàng</dt><dd>{checkout ? region ? formatMoney(region.fee) : 'Chọn khu vực để tính phí' : 'Khi đặt hàng'}</dd></div></dl>
     <div className="summary-total"><span>Tổng cộng</span><strong>{formatMoney(checkout ? total : subtotal)}</strong></div>
@@ -462,7 +484,8 @@ function Cart({ user, checkout }: { user: User | null; checkout: boolean }) {
     : !items.length ? <p>Giỏ hàng trống. <Link to="/">Xem sản phẩm</Link></p>
     : !checkout ? <div className="cart-layout"><div className="cart-lines"><div className="cart-caption"><span>SẢN PHẨM ĐÃ CHỌN</span><span>{count} sản phẩm</span></div>{lines.map(line => <article className="cart-line" key={line.productId}>
       {line.product && <img className="cart-image" src={line.product.cardPic} alt={line.product.name} />}
-      <div className="cart-product"><small>{categoryName(line.product?.category)}</small><h2>{line.product?.name || 'Sản phẩm không còn bán'}</h2><p>{line.product?.material}</p><p className="product-element" style={{ color: line.product?.menh?.color }}>{line.product?.menh?.label}</p>
+      <div className="cart-product"><small>{categoryName(line.product?.category)}</small><h2>{line.product?.name || 'Sản phẩm không còn bán'}</h2><p>{line.product?.material}</p>
+        {line.product?.menh && <p className="product-element"><ElementDot product={line.product} />{line.product.menh.label}</p>}
         <p className="cart-price">{line.product && formatMoney(line.product.salePrice)} {line.product?.originalPrice && <del>{formatMoney(line.product.originalPrice)}</del>}</p>
         <div className="quantity-control"><button type="button" aria-label={'Giảm số lượng ' + line.product?.name} disabled={busy || line.quantity <= 1} onClick={() => change(line.productId, line.quantity - 1)}>−</button><CartQuantity quantity={line.quantity} maximum={Math.min(999, line.product?.stockQuantity || 0)} disabled={!line.product?.stockQuantity || busy} onCommit={value => change(line.productId, value)} /><button type="button" aria-label={'Tăng số lượng ' + line.product?.name} disabled={busy || line.quantity >= Math.min(999, line.product?.stockQuantity || 0)} onClick={() => change(line.productId, line.quantity + 1)}>+</button></div>
         <button className="remove-item" disabled={busy} onClick={() => change(line.productId, 0, true)}>Bỏ khỏi giỏ</button>

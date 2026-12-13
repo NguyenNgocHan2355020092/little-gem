@@ -375,6 +375,14 @@ catalog.post("/admin/products/:id/stock", async (req, res) => {
   });
   res.json(result);
 });
+// Only browser credentials belong here. Google authorization stays in the editor.
+catalog.get("/admin/images/drive-config", (_req, res) => {
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  const appId = clientId?.match(/^(\d+)-[\w-]+\.apps\.googleusercontent\.com$/)?.[1];
+  const apiKey = process.env.GOOGLE_PICKER_API_KEY?.trim();
+  res.json(appId && apiKey ? { clientId, appId, apiKey } : null);
+});
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 20 * 1024 * 1024, files: 1 },
