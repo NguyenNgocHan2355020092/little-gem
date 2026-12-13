@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from "react";
+import { navigate } from "../page2/navigation";
 const imgSearching = "/assets/account/Header-imgSearching.svg";
 const imgShoppingBag = "/assets/account/Header-imgShoppingBag.svg";
 const imgOrder = "/assets/account/Header-imgOrder.svg";
@@ -8,23 +10,43 @@ const imgLittle = "/assets/account/Header-imgLittle.svg";
 export default function Header({
   className,
   bagCount = 0,
+  avatarUrl,
 }: {
   className?: string;
   bagCount?: number;
+  avatarUrl?: string | null;
 }) {
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get("q") || "");
+  useEffect(() => {
+    const syncQuery = () => setQuery(new URLSearchParams(window.location.search).get("q") || "");
+    window.addEventListener("popstate", syncQuery);
+    return () => window.removeEventListener("popstate", syncQuery);
+  }, []);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  function closeSearch() { setSearchOpen(false); searchButton.current?.focus(); }
   return (
     <div
-      className={className || "a2-1c1394b8b"}
+      className={`${className || "a2-1c1394b8b"}${searchOpen ? " is-searching" : ""}`}
       data-node-id="170:84"
       data-name="header"
     >
+      {searchOpen && <form className="header-search" role="search" onSubmit={event => {
+        event.preventDefault();
+        if (query.trim()) navigate('/search?q=' + encodeURIComponent(query.trim()));
+      }} onKeyDown={event => { if (event.key === 'Escape') closeSearch(); }}>
+        <input autoFocus type="text" aria-label="Từ khóa tìm kiếm" placeholder="Tên sản phẩm, phân loại, mệnh…" value={query} onChange={event => setQuery(event.target.value)} />
+        <button type="button" aria-label="Đóng tìm kiếm" onClick={closeSearch}>×</button>
+      </form>}
       <div className="a2-d1d17f4f1" data-node-id="151:387" />
       <div
         className="a2-bae0195d0"
         data-node-id="165:107"
         data-name="Shopping tools"
       >
-        <div
+        <button
+          type="button" ref={searchButton} aria-label="Mở tìm kiếm" aria-expanded={searchOpen}
+          onClick={() => setSearchOpen(value => !value)}
           className="a2-b2a182ecf"
           data-node-id="168:19"
           data-name="searching"
@@ -32,13 +54,13 @@ export default function Header({
           <div className="a2-fceb263d9">
             <img alt="" className="a2-acc3667e9" src={imgSearching} />
           </div>
-        </div>
+        </button>
         <a
           className="a2-05a5531db"
           data-node-id="165:114"
           data-name="Shopping bag"
           href="/cart"
-          aria-label="View cart"
+          aria-label="Xem giỏ hàng"
         >
           <div
             className="a2-8c682f6d1"
@@ -67,9 +89,9 @@ export default function Header({
           data-node-id="165:110"
           data-name="loginbutton"
           href="/account"
-          aria-label="Account"
+          aria-label="Tài khoản"
         >
-          <img alt="" className="a2-8faf267d3" src={imgLoginbutton} />
+          {avatarUrl ? <img alt="Ảnh đại diện" className="header-avatar" src={avatarUrl} /> : <img alt="" className="a2-8faf267d3" src={imgLoginbutton} />}
         </a>
       </div>
       <a
@@ -77,7 +99,7 @@ export default function Header({
         data-node-id="168:52"
         data-name="little gems"
         href="/"
-        aria-label="Little Gems home"
+        aria-label="Trang chủ Little Gems"
       >
         <div
           className="a2-d7e1b5b67"

@@ -1,5 +1,6 @@
-import { formatMoney, addToCart } from "../commerce/api";
-import { useEffect, useState } from "react";
+import { useAddToCart } from "./useAddToCart";
+import { formatMoney } from "../commerce/api";
+import { useState } from "react";
 import { Header, Footer } from "./Chrome";
 import { ProductStory } from "./ProductStory";
 import { ProductGallery } from "./ProductGallery";
@@ -13,12 +14,8 @@ export default function ProductDetail({
   product: Product;
   scale: number;
 }) {
-  const [cartAdded, setCartAdded] = useState(false);
+  const { add, busy, added, cartError } = useAddToCart(product);
   const [quantity, setQuantity] = useState(1);
-  useEffect(() => {
-    setQuantity(1);
-    setCartAdded(false);
-  }, [product.id]);
   return (
     <div
       className="page2-detail"
@@ -43,7 +40,7 @@ export default function ProductDetail({
             />
           </div>
           <div className="fg-6fcd29eba4">
-            <p className="fg-ebb864a0b1">{product.name}</p>
+            <h1 className="fg-ebb864a0b1">{product.name}</h1>
             {product.phoneticName && (
               <p className="fg-3419cc45e5">{product.phoneticName}</p>
             )}
@@ -67,9 +64,13 @@ export default function ProductDetail({
             <p className="fg-5532f145f0">{product.menh.label}</p>
           </div>
         </div>
-        <div className="page2-quantity" aria-label="Quantity">
+        <div className="page2-purchase">
+        <p className="page2-stock" role="status">
+          {product.stockQuantity ? `Còn ${product.stockQuantity} sản phẩm` : 'Hết hàng'}
+        </p>
+        <div className="page2-quantity" aria-label="Số lượng">
           <button
-            aria-label="Decrease quantity"
+            aria-label="Giảm số lượng"
             disabled={quantity === 1}
             onClick={() => setQuantity((value) => Math.max(1, value - 1))}
           >
@@ -77,7 +78,7 @@ export default function ProductDetail({
           </button>
           <span aria-live="polite">{quantity}</span>
           <button
-            aria-label="Increase quantity"
+            aria-label="Tăng số lượng"
             disabled={quantity >= (product.stockQuantity || 0)}
             onClick={() => setQuantity((value) => value + 1)}
           >
@@ -91,11 +92,8 @@ export default function ProductDetail({
         </div>
         <button
           className="fg-30affa57bd"
-          disabled={!product.stockQuantity}
-          onClick={() => {
-            addToCart(product.id, quantity);
-            setCartAdded(true);
-          }}
+          disabled={busy || !product.stockQuantity}
+          onClick={() => add(quantity)}
         >
           <div className="fg-28673a89db">
             <div className="fg-bc1604dc90">
@@ -109,11 +107,13 @@ export default function ProductDetail({
           <p className="fg-010f54d473">
             {!product.stockQuantity
               ? "Hết hàng"
-              : cartAdded
+              : added
                 ? "Đã thêm vào giỏ"
                 : "Thêm vào giỏ"}
           </p>
         </button>
+        {cartError && <p className="page2-cart-error" role="alert">{cartError}</p>}
+        </div>
       </div>
       <div className="page2-detail-content">
         <ProductStory product={product} />
@@ -121,7 +121,7 @@ export default function ProductDetail({
       </div>
       <Footer className="fg-525658a635" />
       <Header className="fg-24ecc3c564" />
-      <MiniProductList scale={scale} />
+      <MiniProductList scale={scale} product={product} />
     </div>
   );
 }

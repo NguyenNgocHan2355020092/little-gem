@@ -3,6 +3,7 @@ export class HttpError extends Error {
   constructor(
     public status: number,
     message: string,
+    public code?: string,
   ) {
     super(message);
   }
@@ -24,18 +25,34 @@ export const credentials = z.object({
 export const registration = credentials.extend({
   name: z.string().trim().min(1).max(200),
 });
+export const profileInput = registration.omit({ password: true }).extend({
+  phone: z.string().trim().regex(/^(?:(?:0|\+84)[0-9]{9,10})?$/),
+  gender: z.enum(['', 'female', 'male', 'other']),
+  dateOfBirth: z.string().refine(value => value === '' || (/^\d{4}-\d{2}-\d{2}$/.test(value)
+    && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value
+    && value >= '1900-01-01' && value <= new Date().toISOString().slice(0, 10)), 'Ngày sinh không hợp lệ.'),
+});
+export const addressInput = z.object({
+  recipient: z.string().trim().min(1).max(200),
+  phone: z.string().regex(/^(?:0|\+84)[0-9]{9,10}$/),
+  address: z.string().trim().min(5).max(300),
+  ward: z.string().trim().min(1).max(100),
+  regionId: z.number().int().positive(),
+  isDefault: z.boolean().default(false),
+});
+export const imageUrl = z
+  .string()
+  .max(1000)
+  .refine(
+    (v) =>
+      (/^\/(assets|uploads)\/[a-zA-Z0-9_./% -]+$/.test(v) &&
+        !v.includes("..")) ||
+      /^https:\/\/[^\s]+$/.test(v),
+    "Use a stable HTTPS URL or /assets/ or /uploads/ path",
+  );
 const image = z.object({
   role: z.enum(["default", "main", "background", "detail"]),
-  url: z
-    .string()
-    .max(1000)
-    .refine(
-      (v) =>
-        (/^\/(assets|uploads)\/[a-zA-Z0-9_./% -]+$/.test(v) &&
-          !v.includes("..")) ||
-        /^https:\/\/[^\s]+$/.test(v),
-      "Use a stable HTTPS URL or /assets/ or /uploads/ path",
-    ),
+  url: imageUrl,
   alt: z.string().trim().min(1).max(300),
   sort: z.number().int().min(0).max(100),
 });
@@ -110,6 +127,8 @@ export const checkoutInput = z
     address: z.string().trim().min(5).max(300),
     ward: z.string().trim().min(1).max(100),
     note: z.string().max(2000).default(""),
+    paymentMethod: z.literal('cod').optional(),
+    deliveryMethod: z.literal('standard').optional(),
   })
   .superRefine((v, c) => {
     if (new Set(v.items.map((i) => i.productId)).size !== v.items.length)

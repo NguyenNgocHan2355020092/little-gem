@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import sql from "mssql";
+import sharp from "sharp";
 import request from "supertest";
 import { randomUUID } from "node:crypto";
 import { createApp } from "../src/app.js";
@@ -56,6 +57,10 @@ test(
       ).replaceAll("[LittleGem]", `[${name}]`);
       for (const batch of permission.split(/^GO\s*$/im))
         if (batch.trim()) await setup.request().batch(batch);
+      const profileMigration = (await fs.readFile('../little-gem-database/07_customer_profile.sql', 'utf8')).replaceAll('[LittleGem]', `[${name}]`);
+      for (const batch of profileMigration.split(/^GO\s*$/im)) if (batch.trim()) await setup.request().batch(batch);
+      const programs = (await fs.readFile('../little-gem-database/09_special_programs.sql', 'utf8')).replaceAll('[LittleGem]', `[${name}]`);
+      for (const batch of programs.split(/^GO\s*$/im)) if (batch.trim()) await setup.request().batch(batch);
       await setup
         .request()
         .query(
@@ -146,6 +151,34 @@ test(
           active: true,
         }).expect(201)
       ).body;
+      const profile = { name: 'Hồ sơ đã sửa', email: 'buyer@example.test', phone: '0901234567', gender: 'female', dateOfBirth: '2000-02-29' };
+      await setup.request().query("UPDATE dbo.Customers SET EmailVerifiedAt=SYSUTCDATETIME() WHERE Email='buyer@example.test'");
+      await patch(buyer, '/account/profile', { ...profile, email: 'updated-buyer@example.test' }).expect(204);
+      assert.equal((await setup.request().query("SELECT EmailVerifiedAt FROM dbo.Customers WHERE Email='updated-buyer@example.test'")).recordset[0].EmailVerifiedAt, null);
+      await patch(buyer, '/account/profile', profile).expect(204);
+      const avatarImage = await sharp({ create: { width: 20, height: 20, channels: 3, background: '#cc9723' } }).png().toBuffer();
+      const avatar = (await buyer.post('/api/account/avatar').set('X-Little-Gem', '1').attach('image', avatarImage, 'test-avatar.png').expect(201)).body;
+      try {
+        assert.match(avatar.url, /^\/uploads\/avatar-[a-f0-9-]+\.webp$/);
+        assert.equal((await buyer.get('/api/account/profile').expect(200)).body.avatarUrl, avatar.url);
+        const metadata = await sharp('uploads/' + avatar.url.split('/').pop()).metadata();
+        assert.equal(metadata.width, 384); assert.equal(metadata.format, 'webp');
+        await buyer.post('/api/account/avatar').set('X-Little-Gem', '1').attach('image', Buffer.from('<svg/>'), 'invalid.svg').expect(400);
+      } finally { await fs.unlink('uploads/' + avatar.url.split('/').pop()); }
+
+      assert.equal((await buyer.get('/api/account/profile').expect(200)).body.name, profile.name);
+      await patch(buyer, '/account/profile', { ...profile, dateOfBirth: '2001-02-29' }).expect(400);
+      const savedAddress = (await post(buyer, '/account/addresses', { recipient: profile.name, phone: profile.phone, address: '123 Đường A', ward: 'Phường A', regionId: region.id, isDefault: true }).expect(201)).body;
+      const secondAddress = (await post(buyer, '/account/addresses', { recipient: profile.name, phone: profile.phone, address: '456 Đường B', ward: 'Phường B', regionId: region.id, isDefault: true }).expect(201)).body;
+      let savedProfile = (await buyer.get('/api/account/profile').expect(200)).body;
+      assert.equal(savedProfile.addresses.length, 2);
+      assert.equal(savedProfile.addresses.filter((address: any) => address.isDefault).length, 1);
+      assert.equal(savedProfile.addresses.find((address: any) => address.isDefault).id, secondAddress.id);
+      await patch(buyer2, '/account/addresses/' + savedAddress.id + '/default', {}).expect(404);
+      assert.equal((await buyer2.get('/api/account/profile').expect(200)).body.addresses.length, 0);
+      await patch(buyer, '/account/addresses/' + savedAddress.id + '/default', {}).expect(204);
+      savedProfile = (await buyer.get('/api/account/profile').expect(200)).body;
+      assert.equal(savedProfile.addresses.find((address: any) => address.isDefault).id, savedAddress.id);
       const product = {
         code: "VONG-01",
         slug: "vong-test",
@@ -197,6 +230,25 @@ test(
       assert.equal(catalog[0].currency, "VND");
       assert.equal(catalog[0].collections.length, 2);
       assert.equal(catalog[0].ProductCode, undefined);
+      const guest = request(app);
+      const banner = { productId: p.id, bannerUrl: '/assets/banner.webp', sortOrder: 2, active: true };
+      await guest.get('/api/admin/special-programs').expect(401);
+      await post(buyer, '/admin/special-programs', banner).expect(403);
+      await post(seller, '/admin/special-programs', { ...banner, bannerUrl: 'javascript:void(0)' }).expect(400);
+      await post(owner, '/admin/special-programs', { ...banner, productId: '999999' }).expect(404);
+      await post(seller, '/admin/special-programs', banner).expect(201);
+      const [saved] = (await owner.get('/api/admin/special-programs').expect(200)).body;
+      const update = { ...banner, version: saved.version, active: false };
+      await put(owner, '/admin/special-programs/' + saved.id, update).expect(200);
+      await put(owner, '/admin/special-programs/' + saved.id, update).expect(409);
+      await guest.get('/api/special-programs').expect(200, []);
+      await post(owner, '/admin/special-programs', banner).expect(201);
+      await post(owner, '/admin/special-programs', { ...banner, bannerUrl: '/assets/first.webp', sortOrder: 1 }).expect(201);
+      const slides = (await guest.get('/api/special-programs').expect(200)).body;
+      assert.deepEqual(slides.map((s: any) => s.bannerUrl), ['/assets/first.webp', banner.bannerUrl]);
+      assert.equal(slides[0].slug, product.slug);
+      assert.equal(slides[0].code, undefined);
+      await guest.get('/api/products/' + slides[0].slug).expect(200);
       const orderBody = {
         requestKey: randomUUID(),
         expectedTotal: 120000,
@@ -210,7 +262,35 @@ test(
       await post(buyer, "/orders", { ...orderBody, expectedTotal: 1 }).expect(
         409,
       );
+      // A failed final write must roll back the order AND stock already deducted.
+      await setup.request().batch("CREATE TRIGGER dbo.TestRejectPayment ON dbo.Payments AFTER INSERT AS BEGIN THROW 51000, 'Simulated payment persistence failure', 1; END");
+      try {
+        await post(buyer, "/orders", orderBody).expect(500);
+        const counts = (await setup.request().query("SELECT (SELECT COUNT(*) FROM dbo.Orders) orders, (SELECT COUNT(*) FROM dbo.OrderItems) items, (SELECT COUNT(*) FROM dbo.InventoryMovements WHERE MovementType='sale') sales, (SELECT COUNT(*) FROM dbo.AuditEvents WHERE Action='order.create') audits")).recordset[0];
+        assert.deepEqual(counts, { orders: 0, items: 0, sales: 0, audits: 0 });
+        assert.equal((await owner.get("/api/admin/products/" + p.id)).body.stockQuantity, 2);
+      } finally { await setup.request().query("DROP TRIGGER dbo.TestRejectPayment"); }
+      await setup.request().input("id", region.id).query("UPDATE dbo.ShippingRegions SET IsActive=0 WHERE RegionId=@id");
+      await post(buyer, "/orders", orderBody).expect(409);
+      await setup.request().input("id", region.id).query("UPDATE dbo.ShippingRegions SET IsActive=1 WHERE RegionId=@id");
+      await post(buyer, "/orders", { ...orderBody, items: [{ productId: p.id, quantity: 3 }] }).expect(409);
+      // Browser-supplied prices and fees are ignored; only expectedTotal is compared.
+      const duplicate = await Promise.all([0, 1].map(() => post(buyer, "/orders", {
+        ...orderBody, subtotal: 1, shipping: 0, total: 1,
+        items: [{ ...orderBody.items[0], price: 1 }],
+      })));
+      assert(duplicate.some(response => response.status === 201));
+      for (const response of duplicate) assert([201, 409].includes(response.status));
       const order = (await post(buyer, "/orders", orderBody).expect(201)).body;
+      for (const response of duplicate.filter(response => response.status === 201)) assert.equal(response.body.id, order.id);
+      assert.equal((await setup.request().query("SELECT COUNT(*) count FROM dbo.Orders")).recordset[0].count, 1);
+      assert.equal((await owner.get("/api/admin/products/" + p.id)).body.stockQuantity, 1);
+      const created = (await buyer.get("/api/orders/" + order.id)).body;
+      assert.equal(created.subtotal, 100000); assert.equal(created.shipping, 20000); assert.equal(created.total, 120000);
+      assert.equal(created.status, "pending"); assert.equal(created.payments[0].status, "pending");
+      await post(buyer, "/orders", { ...orderBody, address: "Một địa chỉ khác" }).expect(409);
+      await post(buyer2, "/orders", orderBody).expect(409);
+
       assert.equal(
         (await post(buyer, "/orders", orderBody).expect(201)).body.id,
         order.id,
@@ -222,11 +302,33 @@ test(
         version: detail.version,
         reason: "Không phải đơn của tôi",
       }).expect(403);
-      await patch(buyer, `/orders/${order.id}/status`, {
-        status: "cancelled",
-        version: detail.version,
-        reason: "Hủy thử",
-      }).expect(204);
+      assert.equal((await buyer.get("/api/orders")).body.length, 1);
+      assert.equal((await buyer2.get("/api/orders")).body.length, 0);
+      await patch(buyer, `/orders/${order.id}/status`, { status: "confirmed", version: detail.version, reason: "Không được tự xác nhận" }).expect(403);
+      const staleVersion = detail.version;
+      for (const status of ["confirmed", "processing"]) {
+        await patch(owner, `/orders/${order.id}/status`, { status, version: detail.version, reason: "Chuẩn bị đơn" }).expect(204);
+        detail = (await buyer.get("/api/orders/" + order.id)).body;
+      }
+      await patch(buyer, `/orders/${order.id}/status`, { status: "cancelled", version: staleVersion, reason: "Phiên bản cũ" }).expect(409);
+      await setup.request().batch("CREATE TRIGGER dbo.TestRejectCancellation ON dbo.OrderStatusHistory AFTER INSERT AS BEGIN IF EXISTS(SELECT 1 FROM inserted WHERE ToStatus='cancelled') THROW 51000, 'Simulated cancellation failure', 1; END");
+      try {
+        await patch(buyer, `/orders/${order.id}/status`, { status: "cancelled", version: detail.version, reason: "Thử rollback" }).expect(500);
+        assert.equal((await owner.get("/api/admin/products/" + p.id)).body.stockQuantity, 1);
+        const unchanged = (await buyer.get("/api/orders/" + order.id)).body;
+        assert.equal(unchanged.status, "processing");
+        assert.equal(unchanged.payments[0].status, "pending");
+      } finally { await setup.request().query("DROP TRIGGER dbo.TestRejectCancellation"); }
+      const cancellations = await Promise.all([0, 1].map(() => patch(buyer, `/orders/${order.id}/status`, {
+        status: "cancelled", version: detail.version, reason: "Hủy thử",
+      })));
+      assert.ok(cancellations.every(result => result.status === 204));
+      const cancelled = (await buyer.get("/api/orders/" + order.id)).body;
+      assert.equal(cancelled.history.filter((h: any) => h.toStatus === "cancelled").length, 1);
+      assert.equal(cancelled.payments[0].status, "cancelled");
+      assert.equal((await buyer.get("/api/orders")).body[0].paymentStatus, "cancelled");
+      const cancelCounts = (await setup.request().input("id", order.id).query("SELECT (SELECT COUNT(*) FROM dbo.InventoryMovements WHERE OrderId=@id AND MovementType='cancellation') movements, (SELECT COUNT(*) FROM dbo.AuditEvents WHERE Action='order.cancelled') audits")).recordset[0];
+      assert.deepEqual(cancelCounts, { movements: 1, audits: 1 });
       await patch(buyer, `/orders/${order.id}/status`, {
         status: "cancelled",
         version: detail.version,
@@ -241,6 +343,8 @@ test(
         ...row,
         listPrice: 200000,
         salePrice: 120000,
+        name: "Tên sản phẩm đã đổi",
+        material: "Chất liệu đã đổi",
       }).expect(200);
       await put(owner, "/admin/products/" + p.id, {
         ...row,
@@ -250,6 +354,8 @@ test(
         (await buyer.get("/api/orders/" + order.id)).body.items[0].price,
         100000,
       );
+      const snapshot = (await setup.request().input("id", order.id).query("SELECT DisplayName name,Material material,UnitPrice price,DefaultImageUrl image FROM dbo.OrderItems WHERE OrderId=@id")).recordset[0];
+      assert.deepEqual(snapshot, { name: product.name, material: product.material, price: 100000, image: "/assets/test.png" });
       // Two simultaneous requests compete for the final two pieces: only one order with quantity 2 may commit.
       const concurrent = await Promise.all([
         post(buyer, "/orders", {
@@ -277,6 +383,7 @@ test(
         0,
       );
       const sold = concurrent.find((r) => r.status === 201)!.body;
+      const soldBuyer = concurrent[0].status === 201 ? buyer : buyer2;
       for (const status of [
         "confirmed",
         "processing",
@@ -289,6 +396,11 @@ test(
           version: detail.version,
           reason: "Xử lý thử nghiệm",
         }).expect(204);
+        if (status === "shipped") {
+          const shipped = (await soldBuyer.get("/api/orders/" + sold.id)).body;
+          await patch(soldBuyer, `/orders/${sold.id}/status`, { status: "cancelled", version: shipped.version, reason: "Đã quá hạn" }).expect(409);
+          assert.equal((await owner.get("/api/admin/products/" + p.id)).body.stockQuantity, 0);
+        }
       }
       detail = (await owner.get("/api/orders/" + sold.id)).body;
       await patch(owner, `/orders/${sold.id}/status`, {
@@ -303,6 +415,19 @@ test(
         260000,
       );
       await post(owner, "/admin/invoices/issue", {}).expect(503);
+      const regions = (await owner.get('/api/admin/shipping-regions').expect(200)).body;
+      const shipping = regions.find((r: any) => r.id === region.id);
+      await put(seller, '/admin/shipping-regions/' + region.id, { ...shipping, fee: 30000 }).expect(403);
+      await put(owner, '/admin/shipping-regions/' + region.id, { ...shipping, fee: 30000, active: false }).expect(204);
+      await put(owner, '/admin/shipping-regions/' + region.id, { ...shipping, fee: 40000 }).expect(409);
+      assert.ok(!(await buyer.get('/api/shipping-regions')).body.some((r: any) => r.id === region.id));
+      assert.equal((await buyer.get('/api/orders/' + order.id)).body.shipping, 20000);
+      row = (await owner.get('/api/admin/products/' + p.id)).body;
+      await post(seller, `/admin/products/${p.id}/stock`, { delta: -1, reason: 'Không cho kho âm', version: row.version, requestKey: randomUUID() }).expect(409);
+      await owner.delete('/api/admin/products/' + p.id).set('X-Little-Gem', '1').send({ version: row.version }).expect(204);
+      await guest.get('/api/special-programs').expect(200, []);
+      assert.ok(!(await buyer.get('/api/products')).body.some((r: any) => r.id === p.id));
+      assert.equal((await buyer.get('/api/orders/' + order.id)).body.items[0].price, 100000);
       await patch(owner, "/admin/accounts/" + staff.id, {
         action: "lock",
       }).expect(204);
@@ -323,6 +448,13 @@ test(
         password: "Integration!12345",
       }).expect(401);
       const logs = (await owner.get("/api/admin/audit").expect(200)).body;
+      await buyer.get('/api/admin/audit').expect(403);
+      await buyer.get('/api/admin/orders').expect(403);
+      await post(buyer, `/admin/orders/${sold.id}/collect-cod`, {}).expect(403);
+      assert.equal(logs.filter((l: any) => l.action === 'payment.cod-collected').length, 1);
+      const older = (await owner.get('/api/admin/audit?before=' + logs[0].id).expect(200)).body;
+      assert.ok(older.every((l: any) => BigInt(l.id) < BigInt(logs[0].id)));
+      await patch(owner, '/admin/accounts/' + staff.id, { action: 'unlock' }).expect(409);
       assert(
         logs.some(
           (l: any) =>

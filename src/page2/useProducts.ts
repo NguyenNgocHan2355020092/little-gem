@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { productRepository, type Product, type ProductCategory, type ProductCollection } from './product-data';
+import { productRepository, type Product, type ProductFilter } from './product-data';
 
-export function useProducts(filter: { category?: ProductCategory; collection?: ProductCollection }) {
+export function useProducts(filter: ProductFilter) {
+  const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<{ products: Product[]; loading: boolean; error: boolean }>({ products: [], loading: true, error: false });
   useEffect(() => {
     let active = true;
@@ -10,6 +11,6 @@ export function useProducts(filter: { category?: ProductCategory; collection?: P
       if (active) setState({ products, loading: false, error: false });
     }).catch(() => { if (active) setState({ products: [], loading: false, error: true }); });
     return () => { active = false; };
-  }, [filter.category, filter.collection]);
-  return state;
+  }, [filter.category, filter.collection, filter.element, attempt]);
+  return { ...state, retry: () => setAttempt(value => value + 1) };
 }

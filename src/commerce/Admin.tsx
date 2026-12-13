@@ -1,3 +1,4 @@
+import { AdminPrograms } from "./AdminPrograms";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, formatMoney, type User } from "./api";
 import { Link, OrderList } from "./CommerceApp";
@@ -23,6 +24,7 @@ export function Admin({ user }: { user: User | null }) {
     return <p>Bạn không có quyền truy cập trang người bán.</p>;
   const tabs = [
     ["products", "Sản phẩm & kho"],
+    ["programs", "Chương trình đặc biệt"],
     ["orders", "Đơn hàng"],
     ["statistics", "Thống kê"],
     ["audit", "Lịch sử thao tác"],
@@ -54,6 +56,8 @@ export function Admin({ user }: { user: User | null }) {
       </div>
       {tab === "products" ? (
         <Products />
+      ) : tab === "programs" ? (
+        <AdminPrograms />
       ) : tab === "accounts" ? (
         <Accounts />
       ) : tab === "shipping" ? (
@@ -81,6 +85,7 @@ export function Admin({ user }: { user: User | null }) {
   );
 }
 function Products() {
+  const [stockEdit, setStockEdit] = useState<any>(null);
   const [rows, setRows] = useState<any[]>([]);
   const [edit, setEdit] = useState<any>(null);
   const [error, setError] = useState("");
@@ -114,35 +119,41 @@ function Products() {
       setBusy(false);
     }
   }
-  async function stock(row: any) {
-    const raw = prompt("Nhập số lượng tăng (+) hoặc giảm (-), ví dụ 5 hoặc -2");
-    if (raw === null) return;
-    const delta = Number(raw);
-    if (!Number.isInteger(delta) || !delta) {
-      setError("Số lượng thay đổi phải là số nguyên khác 0.");
-      return;
+  async function stock(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const data = Object.fromEntries(new FormData(event.currentTarget));
+    const quantity = Number(data.quantity);
+    if (!Number.isInteger(quantity) || quantity < 0 || quantity > 2147483647) {
+      setError("Số lượng phải là số nguyên không âm."); return;
     }
-    const reason = prompt("Lý do điều chỉnh kho");
-    if (!reason?.trim()) return;
-    setBusy(true);
+    const delta = quantity - stockEdit.stockQuantity;
+    if (!delta) { setError("Số lượng mới chưa thay đổi."); return; }
+    setBusy(true); setError(""); setNotice("");
     try {
-      await api("/admin/products/" + row.id + "/stock", "POST", {
-        delta,
-        reason,
-        version: row.version,
-        requestKey: crypto.randomUUID(),
+      await api("/admin/products/" + stockEdit.id + "/stock", "POST", {
+        delta, reason: String(data.reason).trim(), version: stockEdit.version,
+        requestKey: stockEdit.requestKey,
       });
+      setStockEdit(null);
+      setNotice("Đã cập nhật số lượng tồn kho.");
       await load();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
   }
   return (
     <>
       <p role="alert">{error}</p>
       <p role="status">{notice}</p>
+      <button disabled={busy} onClick={() => { setError(""); void load(); }}>Tải lại sản phẩm và kho</button>
+      {stockEdit && <form onSubmit={stock} className="stock-editor">
+        <h2>Điều chỉnh kho — {stockEdit.name}</h2>
+        <p>Tồn kho hiện tại: {stockEdit.stockQuantity}</p>
+        <label>Số lượng tồn kho mới<input name="quantity" type="number" min="0" max="2147483647" step="1" required defaultValue={stockEdit.stockQuantity} disabled={busy} /></label>
+        <label>Lý do điều chỉnh<input name="reason" required maxLength={1000} disabled={busy} /></label>
+        <button type="submit" disabled={busy}>{busy ? 'Đang lưu…' : 'Cập nhật tồn kho'}</button>
+        <button type="button" className="secondary" disabled={busy} onClick={() => setStockEdit(null)}>Hủy điều chỉnh</button>
+      </form>}
       {!edit ? (
         <>
           <button
@@ -156,7 +167,7 @@ function Products() {
           <table>
             <thead>
               <tr>
-                <th>Mã / tên</th>
+                <th>Ảnh</th><th>Mã / tên</th>
                 <th>Giá</th>
                 <th>Kho</th>
                 <th>Trạng thái</th>
@@ -166,6 +177,7 @@ function Products() {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id}>
+                  <td>{row.cardPic ? <img className="admin-product-thumbnail" src={row.cardPic} alt={row.name} /> : <span>Chưa có ảnh</span>}</td>
                   <td>
                     {row.code}
                     <br />
@@ -201,7 +213,7 @@ function Products() {
                     >
                       Sửa / ảnh
                     </button>{" "}
-                    <button disabled={busy} onClick={() => stock(row)}>
+                    <button disabled={busy} onClick={() => { setError(""); setNotice(""); setStockEdit({ ...row, requestKey: crypto.randomUUID() }); }}>
                       Điều chỉnh kho
                     </button>{" "}
                     <button
@@ -236,6 +248,7 @@ function Products() {
         </>
       ) : (
         <form onSubmit={save}>
+          <fieldset disabled={busy}>
           <h2>{edit.id ? "Sửa sản phẩm" : "Sản phẩm mới"}</h2>
           {edit.currency && edit.currency !== "VND" && (
             <p className="notice">
@@ -439,32 +452,54 @@ function Products() {
                   />
                 </label>
                 <label>
-                  Tải ảnh (tối đa 8 MB)
+                  Tải ảnh (tối đa 20 MB mỗi ảnh)
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
+                    multiple={image.role === "detail"}
                     disabled={busy}
                     onChange={async (e) => {
-                      const f = e.target.files?.[0];
-                      if (!f) return;
+                      const files = Array.from(e.target.files || []);
+                      if (!files.length) return;
+                      // Allow selecting the same file again after a failed upload.
+                      e.currentTarget.value = "";
+                      const nextSort = Math.max(-1, ...edit.images.filter((v: any) => v.role === "detail").map((v: any) => v.sort)) + 1;
+                      if (edit.images.length + files.length - 1 > 103 || (image.role === "detail" && files.length > 1 && nextSort + files.length - 2 > 100)) {
+                        setError("Quá nhiều ảnh. Hãy giảm số ảnh chọn hoặc sắp xếp lại thứ tự ảnh chi tiết.");
+                        return;
+                      }
+                      setError("");
+                      field("images", edit.images.map((v: any, i: number) => i === index ? { ...v, uploadError: "", uploading: true } : v));
                       setBusy(true);
                       try {
+                        const failures: string[] = [];
+                        for (const [offset, f] of files.entries()) {
+                        try {
+                        if (f.size > 20 * 1024 * 1024) throw new Error("Ảnh vượt 20 MB. Hãy giảm dung lượng rồi chọn lại.");
                         const form = new FormData();
                         form.append("image", f);
                         const result = await api("/admin/images", "POST", form);
                         setEdit((old: any) => ({
                           ...old,
-                          images: old.images.map((v: any, i: number) =>
+                          images: offset === 0 ? old.images.map((v: any, i: number) =>
                             i === index ? { ...v, url: result.url } : v,
-                          ),
+                          ) : [...old.images, { role: "detail", url: result.url, alt: old.name || f.name, sort: nextSort + offset - 1 }],
                         }));
+                        } catch (error) { failures.push(`${f.name}: ${(error as Error).message}`); }
+                        }
+                        if (failures.length) throw new Error(failures.join("; "));
                       } catch (e) {
                         setError((e as Error).message);
+                        setEdit((old: any) => ({ ...old, images: old.images.map((v: any, i: number) => i === index ? { ...v, uploadError: (e as Error).message } : v) }));
                       } finally {
+                        setEdit((old: any) => old && ({ ...old, images: old.images.map((v: any, i: number) => i === index ? { ...v, uploading: false } : v) }));
                         setBusy(false);
                       }
                     }}
                   />
+                  {image.uploading && <span role="status">Đang tải ảnh…</span>}
+                  {image.uploadError && <span role="alert">{image.uploadError}</span>}
+                  {image.role === "detail" && <small>Có thể chọn nhiều ảnh. Ảnh đầu thay hàng này; các ảnh tiếp theo được thêm thành hàng mới. Ảnh tải thành công được giữ nếu có tệp khác lỗi.</small>}
                 </label>
                 <button
                   type="button"
@@ -560,19 +595,26 @@ function Products() {
           >
             Hủy chỉnh sửa
           </button>
+          </fieldset>
         </form>
       )}
     </>
   );
 }
 function Accounts() {
-  const [rows, setRows] = useState<any[]>([]);
+  const [rows, setRows] = useState<(User & { active: boolean; deletedAt: string | null })[]>([]);
+  const [accountType, setAccountType] = useState("all");
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const load = () =>
-    api<any[]>("/admin/accounts")
+  const load = () => {
+    setLoading(true);
+    return api<typeof rows>("/admin/accounts")
       .then(setRows)
-      .catch((e) => setError(e.message));
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false));
+  };
+  const filteredRows = rows.filter(row => accountType === "all" || row.role === accountType);
   useEffect(() => {
     void load();
   }, []);
@@ -580,6 +622,7 @@ function Accounts() {
     e.preventDefault();
     const form = e.currentTarget;
     setBusy(true);
+    setError("");
     try {
       await api(
         "/admin/accounts",
@@ -603,6 +646,7 @@ function Accounts() {
     )
       return;
     setBusy(true);
+    setError("");
     try {
       await api("/admin/accounts/" + row.id, "PATCH", { action });
       await load();
@@ -616,11 +660,12 @@ function Accounts() {
     <>
       <h2>Tài khoản</h2>
       <p className="notice">
-        Khóa có thể mở lại. Xóa là vĩnh viễn; lịch sử vẫn giữ và có nhãn “Tài
+        Tài khoản vô hiệu hoá có thể kích hoạt lại. Xóa là vĩnh viễn; lịch sử vẫn giữ và có nhãn “Tài
         khoản đã xóa”.
       </p>
       <p role="alert">{error}</p>
       <form className="narrow" onSubmit={create}>
+        <fieldset disabled={busy}>
         <h3>Tạo nhân viên</h3>
         <label>
           Họ tên
@@ -642,18 +687,29 @@ function Accounts() {
           />
         </label>
         <button disabled={busy}>Tạo nhân viên bán hàng</button>
+        </fieldset>
       </form>
-      <table>
+      <div className="actions">
+        <div><label htmlFor="account-type">Loại tài khoản</label><select id="account-type" value={accountType} onChange={event => setAccountType(event.target.value)}>
+          <option value="all">Tất cả tài khoản</option>
+          <option value="customer">Khách hàng</option>
+          <option value="seller">Nhân viên</option>
+          <option value="owner">Chủ cửa hàng</option>
+        </select></div>
+        <button disabled={busy || loading} onClick={() => { setError(""); void load(); }}>Tải lại tài khoản</button>
+      </div>
+      <p role="status">{loading ? "Đang tải tài khoản…" : `${filteredRows.length} tài khoản`}</p>
+      <table aria-label="Danh sách tài khoản" aria-busy={loading}>
         <thead>
           <tr>
             <th>Tài khoản</th>
-            <th>Vai trò</th>
+            <th>Loại tài khoản</th>
             <th>Trạng thái</th>
             <th>Thao tác</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
+          {filteredRows.map((r) => (
             <tr key={r.id}>
               <td>
                 {r.name}
@@ -677,34 +733,25 @@ function Accounts() {
                 ) : r.active ? (
                   "Hoạt động"
                 ) : (
-                  "Đã khóa"
+                  "Đã vô hiệu hoá"
                 )}
               </td>
               <td>
                 {r.role !== "owner" && !r.deletedAt && (
                   <>
                     <button
-                      disabled={busy}
+                      disabled={busy || loading}
                       onClick={() => action(r, r.active ? "lock" : "unlock")}
                     >
-                      {r.active ? "Khóa" : "Mở khóa"}
+                      {r.active ? "Vô hiệu hoá tài khoản" : "Kích hoạt lại tài khoản"}
                     </button>{" "}
-                    <button
-                      disabled={busy}
-                      onClick={() =>
-                        action(
-                          r,
-                          r.role === "seller"
-                            ? "revoke-seller"
-                            : "grant-seller",
-                        )
-                      }
+                    {r.role === "seller" && <button
+                      disabled={busy || loading}
+                      onClick={() => action(r, "revoke-seller")}
                     >
-                      {r.role === "seller"
-                        ? "Thu hồi quyền bán hàng"
-                        : "Cấp quyền bán hàng"}
-                    </button>{" "}
-                    <button disabled={busy} onClick={() => action(r, "delete")}>
+                      Thu hồi quyền bán hàng
+                    </button>}{" "}
+                    <button disabled={busy || loading} onClick={() => action(r, "delete")}>
                       Xóa tài khoản
                     </button>
                   </>
@@ -714,6 +761,7 @@ function Accounts() {
           ))}
         </tbody>
       </table>
+      {!loading && !error && !filteredRows.length && <p>Không có tài khoản thuộc loại này.</p>}
     </>
   );
 }
@@ -732,6 +780,7 @@ function Shipping() {
   async function save(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
+    setError("");
     try {
       await api(
         "/admin/shipping-regions" + (edit.id ? "/" + edit.id : ""),
@@ -754,7 +803,10 @@ function Shipping() {
         bật sẽ không nhận đơn. Phí mới không thay đổi đơn đã đặt.
       </p>
       <p role="alert">{error}</p>
+      <button disabled={busy} onClick={() => { setError(""); void load(); }}>Tải lại khu vực</button>
       <form className="narrow" onSubmit={save}>
+        <fieldset disabled={busy}>
+        <legend>{edit.id ? "Sửa khu vực" : "Thêm khu vực"}</legend>
         <label>
           Tên khu vực
           <input
@@ -785,6 +837,8 @@ function Shipping() {
           Nhận đơn tại khu vực này
         </label>
         <button disabled={busy}>Lưu khu vực</button>
+        <button type="button" onClick={() => { setEdit({ name: "", fee: 0, active: true }); setError(""); }}>Thêm khu vực mới</button>
+        </fieldset>
       </form>
       <table>
         <thead>
@@ -802,7 +856,7 @@ function Shipping() {
               <td>{formatMoney(r.fee)}</td>
               <td>{r.active ? "Có" : "Không"}</td>
               <td>
-                <button onClick={() => setEdit(r)}>Sửa</button>
+                <button disabled={busy} onClick={() => { setEdit(r); setError(""); }}>Sửa</button>
               </td>
             </tr>
           ))}
@@ -818,6 +872,7 @@ function Audit() {
   const [busy, setBusy] = useState(false);
   async function load(before?: string) {
     setBusy(true);
+    setError("");
     try {
       const next = await api<any[]>(
         "/admin/audit" + (before ? "?before=" + before : ""),

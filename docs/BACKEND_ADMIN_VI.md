@@ -1,8 +1,10 @@
+> Cập nhật 12/12/2026: xem [các điều chỉnh giao diện khách hàng](UI_CUSTOMER_FIXES_VI.md). Đã thay vùng kiểm thử bằng 34 tỉnh/thành, đồng giá giao hàng 30.000đ; giao diện khách hàng dùng tiếng Việt.
+
 # Little Gem — chạy API, quản trị và đặt hàng COD
 
 ## Những gì thay đổi
 
-Website dùng SQL Server qua backend Node.js + Express + TypeScript. Frontend không biết mật khẩu SQL và không tự quyết định giá, tiền giao hàng hay quyền người bán. Storefront giữ giao diện sản phẩm hiện tại; trang quản trị, đăng nhập thật, giỏ hàng và checkout dùng giao diện chức năng riêng bằng tiếng Việt.
+Website dùng SQL Server qua backend Node.js + Express + TypeScript. Frontend không biết mật khẩu SQL và không tự quyết định giá, tiền giao hàng hay quyền người bán. Storefront, tài khoản khách, giỏ hàng và checkout dùng giao diện theo Figma với dữ liệu thật; trang quản trị dùng giao diện chức năng bằng tiếng Việt. Xem [bảng đối chiếu Figma](FIGMA_PARITY_VI.md) để biết các luồng và dịch vụ chưa kết nối.
 
 Các quyết định đã chốt: phải đăng nhập để mua; bán tại Việt Nam bằng VND; COD trước; chủ cửa hàng tự nhập phí theo khu vực; được hủy trước khi giao cho đơn vị vận chuyển; giữ lịch sử tài khoản bị xóa và đánh dấu **Tài khoản đã xóa**. Phát hành hóa đơn điện tử bị khóa cả phía server khi chưa có nhà cung cấp. Phiếu đơn hàng in được chỉ là phiếu nội bộ.
 
@@ -13,10 +15,14 @@ Cần Node.js 24 và SQL Server LittleGem hiện có (container của bạn ở 
 1. Sao lưu database trước khi áp dụng migration mới.
 2. Trong VS Code SQL Server, chọn đúng LittleGem và chạy toàn bộ `little-gem-database/05_store_backend.sql`. Script thêm vai trò, nhật ký, khu vực giao hàng và hỗ trợ VND. Chạy lại script này sẽ bỏ qua nếu đã có version 2.
 3. Chạy `little-gem-database/06_app_permissions.sql` để tạo nhóm quyền cho ứng dụng.
+   Chạy tiếp `little-gem-database/07_customer_profile.sql` để bổ sung hồ sơ khách hàng và quyền lưu địa chỉ.
+   Chạy `little-gem-database/09_special_programs.sql` sau file 06 để tạo bảng banner và cấp quyền cho ứng dụng. Có thể chạy lại mà vẫn giữ các banner đã nhập.
+   Nếu dùng Google hoặc Facebook, chạy thêm `little-gem-database/10_customer_identities.sql` và làm theo [hướng dẫn OAuth local](OAUTH_LOCAL_VI.md).
 4. Dùng công cụ quản trị SQL tạo một SQL Login riêng với mật khẩu mạnh, ánh xạ thành database user; thêm user vào role `little_gem_app` theo ví dụ cuối file 06. **Không dùng `sa` trong ứng dụng.** Đừng đưa mật khẩu lên Git hoặc vào chat. SQL Login này khác tài khoản chủ cửa hàng trên website.
-5. Tại thư mục dự án:
+5. Từ thư mục `little-gem 4.0`, chuyển vào ứng dụng `little-gem/` (không chạy frontend prototype ở gốc):
 
 ```bash
+cd little-gem
 npm ci
 npm ci --prefix server
 cp server/.env.example server/.env
@@ -48,6 +54,18 @@ npm run dev
 
 Mở URL Vite (thường http://localhost:5173), vào `/login`. `APP_ORIGIN` trong server/.env phải khớp URL bạn dùng. Vite chuyển `/api` và `/uploads` sang port 3000, vì vậy cookie và API cùng nguồn. Không mở file index.html trực tiếp.
 
+## Cấu hình và kiểm tra khởi động
+
+Frontend mặc định gọi `/api`, nên có thể chạy mà không tạo `.env` frontend. Nếu cần tùy chỉnh, sao chép `little-gem/.env.example` thành `little-gem/.env`. Không đặt thông tin SQL hoặc secret trong biến `VITE_*` vì các biến này được đưa vào mã trình duyệt.
+
+Vite proxy hiện trỏ tới API cổng **3000**. Nếu thay `PORT` của backend, cần sửa cả proxy trong `vite.config.ts`. Nếu Vite dùng cổng khác 5173, cập nhật `APP_ORIGIN` rồi khởi động lại API.
+
+Sau khi hai tiến trình đã chạy, mở `http://localhost:5173/api/health`: kết quả mong đợi có `status: "ok"`. Endpoint này xác nhận API phản hồi, không thay thế kiểm thử đọc/ghi database. Mở `/` để xem danh sách sản phẩm và `/login` để đăng nhập.
+
+Các đường dẫn migration ở trên tính từ `little-gem 4.0`; từ thư mục ứng dụng `little-gem/` chúng nằm tại `../little-gem-database/`. Với database hoàn toàn mới, chạy `00_create_database.sql`, `01_schema.sql`, `02_catalog_views.sql` trước `05_store_backend.sql` và `06_app_permissions.sql`. Không chạy lại baseline 01 trên database đã có.
+
+`.gitignore` bảo vệ `.env` và các biến thể, khóa riêng, backup SQL, ảnh upload và kết quả build. Chỉ `.env.example` được cho phép. Các file đã được Git theo dõi từ trước không tự được bỏ theo dõi khi thêm quy tắc ignore. Không dùng `git add -f` cho cấu hình thật hoặc backup.
+
 ## Thiết lập cửa hàng theo thứ tự
 
 1. Đăng nhập chủ cửa hàng → `/admin` → Tài khoản → tạo nhân viên, hoặc cấp quyền bán hàng cho tài khoản đã đăng ký. Nhân viên không quản lý tài khoản/phí giao hàng.
@@ -59,6 +77,15 @@ Mở URL Vite (thường http://localhost:5173), vào `/login`. `APP_ORIGIN` tro
 7. Khách đăng ký/đăng nhập, thêm giỏ, chọn khu vực, nhập người nhận/địa chỉ, đặt COD. Tồn kho giảm ngay khi tạo đơn thành công. Chưa có cơ chế giữ hàng trong giỏ.
 8. Người bán xác nhận → chuẩn bị → giao đơn vị vận chuyển → giao thành công. Sau khi **thực nhận tiền COD**, bấm xác nhận nhận tiền. Giao thành công chưa tự tính là đã thu.
 9. Đơn còn chờ/xác nhận/chuẩn bị được hủy; kho hoàn đúng một lần. Sau khi giao vận chuyển, hệ thống chặn hủy. Đổi/trả sau giao chưa triển khai.
+
+## Chương trình đặc biệt trên trang chủ
+
+Trong `/admin`, chủ cửa hàng và nhân viên bán hàng chọn **Chương trình đặc biệt → Thêm banner**. Chọn sản phẩm theo mã và tên, tải một ảnh ngang PNG, JPEG hoặc WebP (gợi ý 1728 × 786 px, tối đa 20 MB và 40 triệu điểm ảnh). Nhập thứ tự hiển thị, chọn **Hiện trên trang chủ** rồi bấm **Lưu banner**. Chọn **Sửa banner** để đổi ảnh, đổi sản phẩm hoặc bỏ dấu chọn để ẩn. Tải lại trang chủ để xem thay đổi.
+
+- `dbo.SpecialPrograms` lưu đường dẫn ảnh và khóa ngoại `ProductId`. Liên kết `/products/<slug>` luôn dùng đường dẫn hiện tại của sản phẩm. API công khai `GET /api/special-programs` chỉ trả banner đang bật của sản phẩm công khai bán bằng VND. Ưu tiên số thứ tự nhỏ, sau đó đến ID banner.
+- Banner tự chuyển sau 5 giây, có nút tạm dừng và hai mũi tên. Có thể dùng phím trái/phải khi con trỏ bàn phím nằm trong vùng banner. Nếu thiết bị bật giảm chuyển động, khách chủ động bắt đầu chuyển tự động. Một ảnh hiển thị tĩnh. Khi không có ảnh hợp lệ, phần phân loại được đẩy lên.
+- Khách có thể mở trực tiếp trang sản phẩm. Khi bấm thêm từ thẻ hoặc trang chi tiết, hệ thống kiểm tra phiên. Khách chưa đăng nhập sẽ được đưa tới trang đăng nhập và trở về sản phẩm để chọn số lượng và bấm thêm. Sản phẩm hết hàng vẫn xem được, nút thêm bị khóa.
+- Hai ảnh minh họa cục bộ ở `public/assets/banners/` dùng cho các sản phẩm thử nghiệm. Bản cập nhật SQL không tự tạo dữ liệu mẫu ở cửa hàng khác.
 
 ## Khóa, xóa và lịch sử
 

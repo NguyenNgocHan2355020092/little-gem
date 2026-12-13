@@ -14,18 +14,19 @@ function Lightbox({ src, name, close }: { src: string; name: string; close: () =
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = overflow; previous?.focus({ preventScroll: true }); };
   }, []);
-  return createPortal(<dialog ref={dialog} className="page2-lightbox" aria-label="Product picture" onCancel={close}
+  return createPortal(<dialog ref={dialog} className="page2-lightbox" aria-label="Ảnh sản phẩm" onCancel={close}
     onClick={event => { if (event.target === event.currentTarget) close(); }}>
-    <button autoFocus className="page2-lightbox-close" aria-label="Close picture" onClick={close}>×</button>
+    <button autoFocus className="page2-lightbox-close" aria-label="Đóng ảnh" onClick={close}>×</button>
     <img src={src} alt={name} />
   </dialog>, document.body);
 }
 export function ProductGallery({ product }: { product: Product }) {
   const [activePhoto, setActivePhoto] = useState<string | null>(null);
+  if (!product.detailPictures.length) return null;
   return <>
-    <HorizontalScroller className="page2-gallery" label="Product detail pictures" resetKey={product.id}>
+    <HorizontalScroller className="page2-gallery" label="Ảnh chi tiết sản phẩm" resetKey={product.id}>
       {product.detailPictures.map((src, index) => <button key={src + index} className="page2-gallery-picture" onClick={() => setActivePhoto(src)}
-        aria-label={`View product picture ${index + 1} full screen`}>
+        aria-label={`Xem ảnh sản phẩm ${index + 1} toàn màn hình`}>
         <img className={src.startsWith('/assets/page2/') ? crops[index] || 'fg-6296272086' : 'fg-6296272086'} src={src} alt={`${product.name} — ${index + 1}`} draggable={false} />
       </button>)}
     </HorizontalScroller>

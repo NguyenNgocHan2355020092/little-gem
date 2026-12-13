@@ -1,5 +1,5 @@
-import { formatMoney, addToCart } from "../commerce/api";
-import { useState } from "react";
+import { useAddToCart } from "./useAddToCart";
+import { formatMoney } from "../commerce/api";
 import type { Product } from "./product-data";
 import { navigate } from "./navigation";
 
@@ -12,7 +12,7 @@ export function ProductCard({
   allowDetail?: boolean;
   home?: boolean;
 }) {
-  const [added, setAdded] = useState(false);
+  const { add, busy, added, cartError } = useAddToCart(product);
   const detail = true;
   const image = product.cardPic || product.mainPic;
   return (
@@ -50,11 +50,8 @@ export function ProductCard({
           <button
             className="page2-card-cart"
             aria-label={`Thêm ${product.name} vào giỏ`}
-            disabled={!product.stockQuantity}
-            onClick={() => {
-              addToCart(product.id);
-              setAdded(true);
-            }}
+            disabled={busy || !product.stockQuantity}
+            onClick={() => add(1)}
           >
             {added ? (
               "✓"
@@ -98,6 +95,7 @@ export function ProductCard({
           <p className="fg-132961d59b">{product.menh.label}</p>
         </div>
       </div>
+      {cartError && <p className="page2-cart-error" role="alert">{cartError}</p>}
     </article>
   );
 }

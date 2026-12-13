@@ -24,6 +24,11 @@ const product = {
   images: [],
   story: [],
 };
+test("oversized JSON returns an understandable client error", async () => {
+  const response = await request(createApp()).post('/api/auth/login')
+    .set('X-Little-Gem', '1').send({ email: 'x'.repeat(1024 * 1024) }).expect(413);
+  assert.match(response.body.message, /1 MB/);
+});
 test("password hashes are salted and wrong passwords fail", async () => {
   const a = await hashPassword("TwelveChars!123");
   const b = await hashPassword("TwelveChars!123");
@@ -139,4 +144,18 @@ test("product edits round-trip nullable SQL story headings", () => {
     }).success,
     true,
   );
+});
+
+test("catalog rejects invalid and repeated filters before database access", async () => {
+  const app = createApp();
+  for (const query of ["element=invalid", "element=kim&element=thuy", "category=invalid", "collection=invalid"])
+    await request(app).get("/api/products?" + query).expect(400);
+});
+
+test("logout succeeds and clears cookie even when no session remains", async () => {
+  const app = createApp();
+  await request(app).post("/api/auth/logout").expect(403);
+  await request(app).post("/api/auth/logout").set("X-Little-Gem", "1").set("Origin", "https://evil.example").expect(403);
+  const response = await request(app).post("/api/auth/logout").set("X-Little-Gem", "1").expect(204);
+  assert.match(response.headers["set-cookie"].join(";"), /lg_session=;/);
 });

@@ -1,0 +1,54 @@
+.special-programs {
+  position: absolute;
+  inset: 66px 0 auto;
+  height: 786px;
+  overflow: hidden;
+  background: #f6f1e9;
+}
+.special-programs a, .program-strip { display: flex; width: 100%; height: 100%; }
+.program-strip img { flex: 0 0 100%; width: 100%; height: 100%; object-fit: cover; }
+.program-strip:has(img + img) { transform: translateX(-100%); }
+@media (prefers-reduced-motion: no-preference) {
+  .program-strip[data-direction="1"] { animation: program-next .55s ease-in-out; }
+  .program-strip[data-direction="-1"] { animation: program-prev .55s ease-in-out; }
+}
+@keyframes program-next { from { transform: translateX(0); } }
+@keyframes program-prev { from { transform: translateX(-200%); } }
+.special-programs button {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: rgb(39 31 22 / 45%);
+  cursor: pointer;
+}
+.special-programs button::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: calc(44px / var(--page2-scale));
+  height: calc(44px / var(--page2-scale));
+}
+.special-programs button:hover { background: rgb(39 31 22 / 70%); }
+.special-programs :focus-visible { outline: 4px solid #fff; outline-offset: -5px; box-shadow: inset 0 0 0 7px #493628; }
+.special-programs svg { width: 55%; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.program-prev { left: 2%; }
+.program-next { right: 2%; }
+.special-programs .program-play { inset: auto auto 3% 50%; transform: translateX(-50%); width: 46px; height: 46px; }
+.program-play svg { fill: currentColor; stroke: none; width: 44%; }
+@media (max-width: 767px) {
+  /* The mobile header stays 66 CSS pixels tall while the artboard scales down. */
+  .page2-scaled:has(.page2-home) { margin-top: calc(66px * (1 - var(--page2-scale))); }
+  .special-programs button { width: 126px; height: 126px; }
+  .program-prev { left: 0.5%; }
+  .program-next { right: 0.5%; }
+  .special-programs .program-play { width: 104px; height: 104px; }
+}

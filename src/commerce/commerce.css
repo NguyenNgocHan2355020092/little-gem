@@ -185,3 +185,15 @@ body.commerce-mode #root {
     background: white;
   }
 }
+.commerce .admin-product-thumbnail{width:64px;height:80px;object-fit:cover}
+.commerce .stock-editor{max-width:520px;padding:20px;border:1px solid #ded4c1;background:white;margin:20px 0}
+.commerce .stock-editor button+button{margin-left:12px}
+
+.commerce img.program-preview {
+  display: block;
+  width: 100%;
+  max-width: 680px;
+  height: auto;
+  aspect-ratio: 1728 / 786;
+  object-fit: cover;
+}

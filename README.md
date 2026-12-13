@@ -1,5 +1,7 @@
 > Backend, quản trị và đặt hàng COD: xem [hướng dẫn bằng tiếng Việt](docs/BACKEND_ADMIN_VI.md). Các phần mô tả prototype bên dưới là bối cảnh phiên bản trước.
 
+> Chủ shop chính thức: `focusvietnam65620@gmail.com`. Giữ nguyên tài khoản khi cập nhật dự án; xem [quy tắc bảo toàn tài khoản](docs/OWNER_ACCOUNT_VI.md).
+
 # Little Gem
 
 React + Vite + TypeScript + Motion for React implementation of the Little Gem

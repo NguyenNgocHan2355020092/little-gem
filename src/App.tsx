@@ -34,6 +34,7 @@ export function App() {
       "/payment/card",
       "/payment/paypal",
     ].includes(location.pathname) ||
+      location.pathname.startsWith("/account/") ||
       location.pathname.startsWith("/admin") ||
       location.pathname.startsWith("/orders/"))
   )

@@ -137,7 +137,7 @@ orders.post("/orders", authenticate, async (req, res) => {
         { id: input.regionId },
       )
     ).recordset[0];
-    if (!region) throw new HttpError(409, "Khu vực chưa hỗ trợ giao hàng.");
+    if (!region) throw new HttpError(409, "Khu vực chưa hỗ trợ giao hàng.", "CHECKOUT_CHANGED");
     const lines = [];
     let subtotal = 0;
     for (const item of input.items) {
@@ -149,7 +149,7 @@ orders.post("/orders", authenticate, async (req, res) => {
         )
       ).recordset[0];
       if (!product || product.StockQuantity < item.quantity)
-        throw new HttpError(409, "Sản phẩm ngừng bán hoặc không đủ hàng.");
+        throw new HttpError(409, "Sản phẩm ngừng bán hoặc không đủ hàng.", "CHECKOUT_CHANGED");
       if (
         !Number.isSafeInteger(product.UnitPrice) ||
         !Number.isSafeInteger(product.ListPrice)
@@ -163,7 +163,8 @@ orders.post("/orders", authenticate, async (req, res) => {
     if (subtotal + region.fee !== input.expectedTotal)
       throw new HttpError(
         409,
-        "Giá hoặc phí giao hàng đã thay đổi. Tải lại trang để xem tổng mới trước khi đặt.",
+        "Giá hoặc phí giao hàng đã thay đổi. Vui lòng kiểm tra tổng mới trước khi đặt.",
+        "CHECKOUT_CHANGED",
       );
     const order = (
       await query(
@@ -240,7 +241,7 @@ orders.get("/orders", authenticate, async (req, res) =>
     (
       await query(
         await database(),
-        `SELECT CONVERT(varchar(20),OrderId) id,OrderNumber number,OrderStatus status,TotalAmount total,Currency currency,CreatedAt createdAt,CONVERT(varchar(16),CONVERT(binary(8),RowVersion),2) version FROM dbo.Orders WHERE CustomerId=@id ORDER BY OrderId DESC`,
+        `SELECT CONVERT(varchar(20),o.OrderId) id,o.OrderNumber number,o.OrderStatus status,o.TotalAmount total,o.Currency currency,o.CreatedAt createdAt,CONVERT(varchar(16),CONVERT(binary(8),o.RowVersion),2) version,(SELECT TOP(1) p.PaymentStatus FROM dbo.Payments p WHERE p.OrderId=o.OrderId ORDER BY p.PaymentId DESC) paymentStatus FROM dbo.Orders o WHERE o.CustomerId=@id ORDER BY o.OrderId DESC`,
         { id: req.user!.id },
       )
     ).recordset,
@@ -278,7 +279,7 @@ orders.get("/orders/:id", authenticate, async (req, res) => {
   row.items = (
     await query(
       db,
-      `SELECT DisplayName name,DefaultImageUrl image,Quantity quantity,UnitPrice price,LineTotal total FROM dbo.OrderItems WHERE OrderId=@id ORDER BY OrderItemId`,
+      `SELECT DisplayName name,Material material,DefaultImageUrl image,Quantity quantity,UnitPrice price,LineTotal total FROM dbo.OrderItems WHERE OrderId=@id ORDER BY OrderItemId`,
       { id: orderId },
     )
   ).recordset;

@@ -13,3 +13,36 @@
 .account-design [data-avatar]{outline:none}
 .account-avatar-hover{position:absolute;inset:0;transition:opacity 200ms cubic-bezier(0,0,0.58,1)}
 @media(prefers-reduced-motion:reduce){.account-avatar-hover{transition-duration:0s}}
+.account-design [data-name='profile picture'],.account-design [data-avatar]{border-radius:50%;overflow:hidden;aspect-ratio:1}
+.account-design [data-name='profile picture']>img,.account-design [data-avatar] img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.account-header .header-avatar{position:absolute;width:28px;height:28px;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;object-fit:cover}
+.account-header [data-name='Shopping tools']{overflow:visible}
+
+/* A body portal keeps the header fixed outside the scaled Figma artboards. */
+.account-design.fixed-store-header{position:fixed;inset:0 0 auto;width:100%;height:66px;z-index:100;background:#5a5854}
+.fixed-store-header>[data-name=header]{width:min(1230px,90%);height:66px;margin:auto;position:relative}
+.fixed-store-header [data-name='Shopping tools']{left:auto;right:0;transform:translateY(-50%)}
+.fixed-store-header [data-name=header]>[data-name='little gems']{left:0;transform:translateY(-50%)}
+.fixed-store-header [data-name=searching]{padding:0;background:transparent;cursor:pointer}
+.fixed-store-header .header-search{position:absolute;left:210px;right:200px;top:12px;height:42px;background:#fff;border-radius:999px;display:flex;align-items:center;gap:8px;padding:0 12px 0 18px;z-index:1}
+.fixed-store-header .header-search input{flex:1;width:0;font-size:14px;color:#393631}
+.fixed-store-header .header-search button{display:grid;place-items:center;flex-shrink:0;width:30px;height:30px;border-radius:50%;background:transparent;color:#393631;font-size:24px;cursor:pointer}
+.fixed-store-header .header-search img{width:18px;filter:brightness(.35)}
+.fixed-store-header :focus-visible{outline:2px solid #cc9723;outline-offset:3px}
+.customer-store>.account-header-placeholder{height:66px}
+@media(max-width:767px){
+ .fixed-store-header>[data-name=header]{width:calc(100% - 32px)}
+ .fixed-store-header [data-name='Shopping tools']{gap:16px;width:auto}
+ .fixed-store-header [data-name=header]>[data-name='little gems']{transform:translateY(-50%) scale(.72);transform-origin:left center}
+ .fixed-store-header .is-searching>[data-name='little gems'],.fixed-store-header .is-searching>[data-name='Shopping tools']{visibility:hidden}
+ .fixed-store-header .header-search{left:0;right:0}
+}
+
+.fixed-store-header .header-search:focus-within{outline:2px solid #cc9723;outline-offset:2px}
+.fixed-store-header .header-search input:focus-visible{outline:none}
+
+.fixed-store-header .header-search:focus-within{outline:none}
+@media(min-width:768px){
+.account-design.fixed-store-header{width:1728px;left:50%;right:auto;transform:translateX(-50%);zoom:min(1,calc(100vw / 1728px))}
+.fixed-store-header>[data-name=header]{width:1230px}
+}

@@ -1,0 +1,50 @@
+.customer-store>main:has(.account-scene){max-width:none;margin:0;padding:0}
+.account-scene{position:relative;min-height:1030px;isolation:isolate}
+.account-scene-paper{position:absolute;left:253px;top:228px;width:1231px;height:660px;overflow:hidden;pointer-events:none}
+.account-scene-background{position:absolute;left:0;top:0;width:1231px;height:660px;max-width:none}
+.account-scene-roller{position:absolute;top:134px;pointer-events:none;z-index:2;max-width:none}
+.account-scene-left{left:132px}.account-scene-right{left:1424px}
+.account-scene-content{position:relative;z-index:1;opacity:0}
+.account-scene .auth-paper-image,.account-scene .auth-roller,
+.account-scene .live-account [data-name=paper]>[data-name=paper],
+.account-scene .live-account [data-name=roller-left],.account-scene .live-account [data-name=roller-right]{visibility:hidden}
+.account-scene .live-account>div{background:transparent}
+.account-scene .auth-space,.account-scene .live-account-space{margin-top:0}
+.account-scene .account-message:empty{display:none}
+.account-scene .account-scene-status{position:relative;top:300px;text-align:center}
+.account-scene .account-message:not(:empty){position:absolute;top:170px;left:253px;width:1231px}
+.live-auth.password-change .password-change-form label{height:auto;margin-bottom:28px}
+.live-auth.recovery form .auth-submit{transform:none}
+.password-change-form p{font-size:13px;line-height:1.6}
+.password-change .recovery-notice{top:590px}
+.customer-store .live-auth.recovery.recovery-code h1{left:216px;top:221px;width:799px;text-align:center}
+.recovery-code-copy{position:absolute;left:216px;top:279px;width:799px;text-align:center;font:300 16px/normal Montserrat,sans-serif;color:#9a7f62}
+.live-auth.recovery-code form{left:476px;top:344px;width:279px}
+.live-auth.recovery-code form .auth-submit{position:absolute;left:30px;top:56px;margin:0}
+.live-auth.recovery-code .recovery-back{left:216px;top:195px}
+.customer-store .live-auth.recovery.recovery-newpass h1{left:240px;top:206px;width:751px;text-align:center}
+.live-auth.recovery-newpass form{left:420px;top:303px}
+.live-auth.recovery-newpass form label{display:block;height:19px;margin-bottom:45px}
+.live-auth.recovery-newpass form .auth-submit{position:absolute;left:86px;top:104px;margin:0}
+.live-auth.recovery-newpass .recovery-back{left:240px;top:181px}
+.customer-store .live-auth.recovery.recovery-done h1{left:232px;top:255px;width:767px;text-align:center}
+.live-auth.recovery-done form{top:330px}
+.live-auth.recovery-done form .auth-submit{margin:0 auto}
+.live-auth.recovery-code .recovery-notice,.live-auth.recovery-newpass .recovery-notice{top:475px}
+.live-auth.password-change form{top:280px}
+@media(min-width:768px){.account-scene{margin-top:-66px}}
+@media(max-width:767px){
+ .account-scene{min-height:600px}
+ .account-scene-paper,.account-scene-roller{display:none}
+ .account-scene .account-message:not(:empty){position:relative;inset:auto;width:auto;padding:20px}
+ .customer-store .live-auth.recovery.recovery-code h1,.customer-store .live-auth.recovery.recovery-newpass h1,.customer-store .live-auth.recovery.recovery-done h1{position:static;width:auto;margin:24px 0;font-size:32px}
+ .live-auth.recovery-code form,.live-auth.recovery-newpass form,.live-auth.recovery-done form{position:relative;inset:auto;width:100%;padding:0}
+ .recovery-code-copy{position:static;width:auto;font-size:14px;line-height:1.6;margin-bottom:48px}
+ .live-auth.recovery-code .passcode-entry{margin:auto;}
+ .live-auth.recovery-code form .auth-submit,.live-auth.recovery-newpass form .auth-submit,.live-auth.recovery-done form .auth-submit{position:static;margin:24px auto;max-width:100%}
+ .live-auth.recovery-newpass form label{height:30px;margin-bottom:34px}
+ .live-auth.recovery-code .recovery-notice,.live-auth.recovery-newpass .recovery-notice{position:static;width:auto;margin-top:24px}
+ .live-auth.password-change form{top:auto}
+}
+
+@media(max-width:374px){.live-auth.recovery-code .passcode-entry{zoom:.8}}

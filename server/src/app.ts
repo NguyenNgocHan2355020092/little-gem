@@ -4,6 +4,7 @@ import cookieParser from "cookie-parser";
 import { rateLimit } from "express-rate-limit";
 import { ZodError } from "zod";
 import { accounts } from "./accounts.js";
+import { socialAuth } from "./social-auth.js";
 import { catalog } from "./catalog.js";
 import { orders } from "./orders.js";
 import { HttpError } from "./domain.js";
@@ -37,9 +38,24 @@ export function createApp() {
       if (req.get("X-Little-Gem") !== "1")
         throw new HttpError(403, "Thiếu mã xác nhận yêu cầu.");
       const origin = req.get("Origin");
+      const allowedOrigins = new Set([process.env.APP_ORIGIN || "http://localhost:5173"]);
+      let localProxyOrigin = false;
+      if (process.env.NODE_ENV !== "production") {
+        for (const host of ["localhost", "127.0.0.1"]) {
+          for (const port of [5173, 5180]) allowedOrigins.add(`http://${host}:${port}`);
+        }
+        // Vite preserves Host through its proxy and can choose another free port.
+        // Only accept an exact same-origin request to a loopback host in development.
+        try {
+          const url = new URL(origin || "");
+          localProxyOrigin = url.origin === origin && url.protocol === "http:"
+            && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+            && url.host === req.get("Host");
+        } catch { /* Malformed and opaque origins remain rejected. */ }
+      }
       if (
         origin &&
-        origin !== (process.env.APP_ORIGIN || "http://localhost:5173")
+        !allowedOrigins.has(origin) && !localProxyOrigin
       )
         throw new HttpError(403, "Nguồn yêu cầu không hợp lệ.");
     }
@@ -48,7 +64,7 @@ export function createApp() {
   app.get("/api/health", (_req, res) =>
     res.json({ status: "ok", invoiceProvider: "not_configured" }),
   );
-  app.use("/api", accounts, catalog, orders);
+  app.use("/api", socialAuth(), accounts, catalog, orders);
   app.use("/api", (_req, _res) => {
     throw new HttpError(404, "Không tìm thấy API.");
   });
@@ -70,7 +86,7 @@ export function createApp() {
         return;
       }
       if (err instanceof HttpError) {
-        res.status(err.status).json({ message: err.message });
+        res.status(err.status).json({ message: err.message, ...(err.code ? { code: err.code } : {}) });
         return;
       }
       const number = err.number || err.originalError?.info?.number;
@@ -95,8 +111,12 @@ export function createApp() {
         res.status(400).json({ message: "JSON không hợp lệ." });
         return;
       }
+      if (err.type === "entity.too.large") {
+        res.status(413).json({ message: "Dữ liệu gửi lên quá lớn (tối đa 1 MB)." });
+        return;
+      }
       if (err.code === "LIMIT_FILE_SIZE") {
-        res.status(400).json({ message: "Ảnh tối đa 8 MB." });
+        res.status(400).json({ message: "Ảnh tối đa 20 MB." });
         return;
       }
       const requestId = randomUUID();

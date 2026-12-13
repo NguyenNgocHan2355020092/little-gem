@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Request } from "express";
 import { z } from "zod";
 import multer from "multer";
 import sharp from "sharp";
@@ -11,19 +11,20 @@ import {
   authorizeWrite,
   audit,
 } from "./security.js";
-import { productInput, id, version, HttpError } from "./domain.js";
+import { productInput, imageUrl, id, version, HttpError } from "./domain.js";
 export const catalog = Router();
 async function publicProducts(
   db: Connection,
-  filter: { category?: string; collection?: string; slug?: string },
+  filter: { category?: string; collection?: string; element?: string; slug?: string },
 ) {
   const rows = (
     await query(
       db,
-      `SELECT p.* FROM dbo.v_StorefrontProducts p WHERE p.currency='VND' AND (@category IS NULL OR p.category=@category) AND (@slug IS NULL OR p.slug=@slug) AND (@collection IS NULL OR EXISTS(SELECT 1 FROM dbo.ProductCollections c WHERE c.ProductId=TRY_CONVERT(bigint,p.id) AND c.CollectionCode=@collection)) ORDER BY TRY_CONVERT(bigint,p.id) DESC`,
+      `SELECT p.* FROM dbo.v_StorefrontProducts p WHERE p.currency='VND' AND (@category IS NULL OR p.category=@category) AND (@element IS NULL OR p.elementCode=@element) AND (@slug IS NULL OR p.slug=@slug) AND (@collection IS NULL OR EXISTS(SELECT 1 FROM dbo.ProductCollections c WHERE c.ProductId=TRY_CONVERT(bigint,p.id) AND c.CollectionCode=@collection)) ORDER BY TRY_CONVERT(bigint,p.id) DESC`,
       {
         category: filter.category,
         collection: filter.collection,
+        element: filter.element,
         slug: filter.slug,
       },
     )
@@ -54,7 +55,7 @@ async function publicProducts(
     output.push({
       ...row,
       menh: {
-        label: row.elementPinyin,
+        label: ({ kim: "Kim", moc: "Mộc", thuy: "Thủy", hoa: "Hỏa", tho: "Thổ" } as Record<string, string>)[row.elementCode] || row.elementPinyin,
         color: row.elementColor || "transparent",
       },
       collections: collections.map((c) => c.code),
@@ -65,7 +66,7 @@ async function publicProducts(
         ...(s.runsJson ? { runs: JSON.parse(s.runsJson) } : {}),
       })),
       badge: row.originalPrice
-        ? Math.round((1 - row.salePrice / row.originalPrice) * 100) + "% OFF"
+        ? "Giảm " + Math.round((1 - row.salePrice / row.originalPrice) * 100) + "%"
         : undefined,
     });
   }
@@ -75,6 +76,7 @@ catalog.get("/products", async (req, res) => {
   const filter = z
     .object({
       category: z.enum(["necklace", "bracelet", "earrings"]).optional(),
+      element: z.enum(["kim", "moc", "thuy", "hoa", "tho"]).optional(),
       collection: z.enum(["bestSelling", "justArrived"]).optional(),
     })
     .parse(req.query);
@@ -90,13 +92,73 @@ catalog.get("/products/:slug", async (req, res) => {
   if (!rows[0]) throw new HttpError(404, "Không tìm thấy sản phẩm.");
   res.json(rows[0]);
 });
+catalog.get("/special-programs", async (_req, res) => {
+  const result = await query(await database(), `
+    SELECT CONVERT(varchar(20), s.ProgramId) id, s.BannerUrl bannerUrl, p.slug, p.name
+    FROM dbo.SpecialPrograms s
+    JOIN dbo.v_StorefrontProducts p ON s.ProductId = CONVERT(bigint, p.id)
+    WHERE s.IsActive = 1 AND p.currency = 'VND'
+    ORDER BY s.SortOrder, s.ProgramId`);
+  res.json(result.recordset);
+});
+
 catalog.use("/admin", authenticate, requireRole("owner", "seller"));
+catalog.get("/admin/special-programs", async (_req, res) => {
+  const result = await query(await database(), `
+    SELECT CONVERT(varchar(20), ProgramId) id, CONVERT(varchar(20), ProductId) productId,
+           BannerUrl bannerUrl, SortOrder sortOrder, IsActive active,
+           CONVERT(varchar(16), CONVERT(binary(8), RowVersion), 2) version
+    FROM dbo.SpecialPrograms ORDER BY SortOrder, ProgramId`);
+  res.json(result.recordset);
+});
+const programInput = z.object({
+  productId: id,
+  bannerUrl: imageUrl,
+  sortOrder: z.int().min(0).max(2147483647),
+  active: z.boolean(),
+});
+
+async function saveProgram(req: Request, programId?: string) {
+  const input = programInput.parse(req.body);
+  const expected = programId ? Buffer.from(version.parse(req.body.version), "hex") : null;
+  return transaction(async db => {
+    await authorizeWrite(db, req, ["owner", "seller"]);
+    const product = await query(db, `
+      SELECT DisplayName name, ProductStatus status, Currency currency
+      FROM dbo.Products WHERE ProductId = @productId`, { productId: input.productId });
+    const row = product.recordset[0];
+    if (!row) throw new HttpError(404, "Không tìm thấy sản phẩm.");
+    if (input.active && (row.status !== "active" || row.currency !== "VND"))
+      throw new HttpError(400, "Chọn sản phẩm đang bán bằng VND để hiện banner.");
+    const result = programId
+      ? await query(db, `
+          UPDATE dbo.SpecialPrograms
+          SET ProductId=@productId, BannerUrl=@bannerUrl, SortOrder=@sortOrder, IsActive=@active
+          OUTPUT CONVERT(varchar(20), inserted.ProgramId) id
+          WHERE ProgramId=@programId AND RowVersion=@expected`, { ...input, programId, expected })
+      : await query(db, `
+          INSERT dbo.SpecialPrograms(ProductId, BannerUrl, SortOrder, IsActive)
+          OUTPUT CONVERT(varchar(20), inserted.ProgramId) id
+          VALUES(@productId, @bannerUrl, @sortOrder, @active)`, input);
+    const saved = result.recordset[0];
+    if (!saved) throw new HttpError(409, "Banner đã thay đổi. Hãy tải lại trước khi lưu.");
+    await audit(db, req.user!, programId ? "program.update" : "program.create", saved.id, row.name);
+    return saved;
+  });
+}
+catalog.post("/admin/special-programs", async (req, res) =>
+  res.status(201).json(await saveProgram(req)),
+);
+catalog.put("/admin/special-programs/:id", async (req, res) =>
+  res.json(await saveProgram(req, id.parse(req.params.id))),
+);
+
 catalog.get("/admin/products", async (_req, res) =>
   res.json(
     (
       await query(
         await database(),
-        `SELECT CONVERT(varchar(20),ProductId) id,ProductCode code,Slug slug,DisplayName name,PhoneticName phoneticName,CategoryCode category,ElementCode element,Material material,ListPrice listPrice,SalePrice salePrice,Currency currency,StockQuantity stockQuantity,ProductStatus status,CONVERT(varchar(16),CONVERT(binary(8),RowVersion),2) version FROM dbo.Products ORDER BY ProductId DESC`,
+        `SELECT CONVERT(varchar(20),ProductId) id,ProductCode code,Slug slug,DisplayName name,PhoneticName phoneticName,CategoryCode category,ElementCode element,Material material,ListPrice listPrice,SalePrice salePrice,Currency currency,StockQuantity stockQuantity,ProductStatus status,CONVERT(varchar(16),CONVERT(binary(8),RowVersion),2) version  ,(SELECT TOP (1) ImageUrl FROM dbo.ProductImages i WHERE i.ProductId=dbo.Products.ProductId AND ImageRole='default' ORDER BY SortOrder) cardPic FROM dbo.Products ORDER BY ProductId DESC`,
       )
     ).recordset,
   ),
@@ -315,13 +377,13 @@ catalog.post("/admin/products/:id/stock", async (req, res) => {
 });
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 8 * 1024 * 1024, files: 1 },
+  limits: { fileSize: 20 * 1024 * 1024, files: 1 },
 });
 catalog.post("/admin/images", upload.single("image"), async (req, res) => {
   if (!req.file) throw new HttpError(400, "Chọn một ảnh PNG/JPEG/WebP.");
   const metadata = await sharp(req.file.buffer, {
     limitInputPixels: 40000000,
-  }).metadata();
+  }).metadata().catch(() => { throw new HttpError(400, "Không đọc được ảnh. Hãy xuất lại PNG/JPEG/WebP; ảnh tối đa 40 triệu điểm ảnh."); });
   if (!["png", "jpeg", "webp"].includes(metadata.format || ""))
     throw new HttpError(400, "Chỉ chấp nhận PNG/JPEG/WebP.");
   const file = randomUUID() + ".webp";
@@ -329,7 +391,8 @@ catalog.post("/admin/images", upload.single("image"), async (req, res) => {
   await sharp(req.file.buffer, { limitInputPixels: 40000000 })
     .rotate()
     .webp({ quality: 90 })
-    .toFile("uploads/" + file);
+    .toFile("uploads/" + file)
+    .catch(() => { throw new HttpError(400, "Không xử lý được ảnh. Hãy xuất lại PNG/JPEG/WebP rồi tải lại."); });
   await transaction(async (db) => {
     await authorizeWrite(db, req, ["owner", "seller"]);
     await audit(db, req.user!, "image.upload", file, "Tải ảnh sản phẩm");

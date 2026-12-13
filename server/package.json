@@ -30,6 +30,13 @@
     "build": "tsc -p tsconfig.json",
     "start": "node --env-file=.env dist/index.js",
     "owner:create": "node --env-file=.env --import tsx src/bootstrap-owner.ts",
-    "test": "node --import tsx --test tests/*.test.ts"
+    "demo:accounts": "node --env-file=.env --import tsx src/bootstrap-demo-accounts.ts",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "test:catalog:browser": "node --test tests/catalog-browser.mjs",
+    "test:catalog:live": "node tests/catalog-live.mjs",
+    "test:account-cart:browser": "node --test tests/account-cart-browser.mjs",
+    "test:auth:sql": "node --import tsx --test tests/auth-sql.test.ts",
+    "test:checkout:browser": "node --test tests/checkout-browser.mjs",
+    "test:orders:browser": "node --test tests/orders-browser.mjs"
   }
 }

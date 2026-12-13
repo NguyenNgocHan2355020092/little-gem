@@ -100,6 +100,7 @@ export async function issueSession(
   db: Connection,
   customerId: string,
   res: Response,
+  remember = true,
 ) {
   const token = randomBytes(32).toString("hex");
   await query(
@@ -111,7 +112,7 @@ export async function issueSession(
     httpOnly: true,
     secure: process.env.COOKIE_SECURE === "true",
     sameSite: "strict",
-    maxAge: 12 * 3600000,
+    ...(remember ? { maxAge: 12 * 3600000 } : {}),
     path: "/api",
   });
 }

@@ -1,6 +1,17 @@
 export type ProductCategory = "necklace" | "bracelet" | "earrings";
 export type ProductCollection = "bestSelling" | "justArrived";
 
+export type ProductElement = "kim" | "moc" | "thuy" | "hoa" | "tho";
+export interface ProductFilter {
+  category?: ProductCategory;
+  collection?: ProductCollection;
+  element?: ProductElement;
+}
+export const elementOptions: { value: ProductElement; label: string }[] = [
+  { value: "kim", label: "Kim" }, { value: "moc", label: "Mộc" },
+  { value: "thuy", label: "Thủy" }, { value: "hoa", label: "Hỏa" }, { value: "tho", label: "Thổ" },
+];
+
 export interface Product {
   id: string;
   slug: string;
@@ -12,6 +23,7 @@ export interface Product {
   phoneticName?: string;
   currency?: string;
   stockQuantity?: number;
+  elementCode?: ProductElement;
   material: string;
   salePrice: number;
   originalPrice?: number;
@@ -27,10 +39,7 @@ export interface Product {
 }
 
 export interface ProductRepository {
-  list(filter?: {
-    category?: ProductCategory;
-    collection?: ProductCollection;
-  }): Promise<Product[]>;
+  list(filter?: ProductFilter): Promise<Product[]>;
   getBySlug(slug: string): Promise<Product | null>;
 }
 
@@ -50,6 +59,7 @@ export function createApiProductRepository(baseUrl: string): ProductRepository {
     list(filter) {
       const query = new URLSearchParams();
       if (filter?.category) query.set("category", filter.category);
+      if (filter?.element) query.set("element", filter.element);
       if (filter?.collection) query.set("collection", filter.collection);
       return request<Product[]>("/products" + (query.size ? "?" + query : ""));
     },
