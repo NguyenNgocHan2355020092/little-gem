@@ -1,0 +1,33 @@
+# Dependencies and generated output
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+
+# Local configuration; keep safe templates in Git
+.env
+.codex-local/
+docs/DEMO_ACCOUNTS_LOCAL.md
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Database backups and local database files
+*.bak
+*.bacpac
+*.mdf
+*.ldf
+backups/
+# Local SQL administration scripts, not schema migrations
+/server/BACKUP DATABASE \[LittleGem\].sql
+/server/USE \[master\];.sql
+
+# Uploaded customer/store content and local tooling output
+server/uploads/
+.playwright-mcp/
+.DS_Store
+~$*
+*.log

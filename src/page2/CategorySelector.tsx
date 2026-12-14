@@ -2,10 +2,10 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 
 export const collectionOptions = [
-  { value: 'bestSelling', label: 'Best-selling' }, { value: 'justArrived', label: 'Just arrived' },
+  { value: 'bestSelling', label: 'Bán chạy' }, { value: 'justArrived', label: 'Hàng mới' },
 ];
 export const categoryOptions = [
-  { value: 'necklace', label: 'Necklace' }, { value: 'bracelet', label: 'Bracelet' }, { value: 'earrings', label: 'Earrings' },
+  { value: 'necklace', label: 'Dây chuyền' }, { value: 'bracelet', label: 'Vòng tay' }, { value: 'earrings', label: 'Bông tai' },
 ];
 
 /** Figma Component 5/9: one gold heading; other choices expand vertically. */
@@ -48,7 +48,7 @@ export function CategorySelector({ value, options, onChange, kind }: {
       <img src="/assets/page2/244-115-imgUnion.svg" alt="" />
     </button>
     <AnimatePresence initial={false}>
-      {open && <motion.div id={id} role="listbox" aria-label={kind === 'category' ? 'Product category' : 'Product collection'}
+      {open && <motion.div id={id} role="listbox" aria-label={kind === 'category' ? 'Product category' : 'Bộ sưu tập'}
         className="page2-selector-options" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }}
         exit={{ height: 0, opacity: 0 }} transition={{ duration, ease: 'easeOut' }}>
         {remaining.map(option => <button key={option.value} role="option" aria-selected={false}

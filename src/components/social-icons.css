@@ -1,0 +1,43 @@
+.social-icons {
+  display: flex;
+  justify-content: center;
+  gap: 36px;
+}
+
+.social-icon {
+  position: relative;
+  border-radius: 50%;
+}
+
+.social-icon::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+
+.social-icon:hover, .social-icon:focus-visible {
+  box-shadow: 0 0 0 4px #9a7f6226;
+}
+
+.social-notice {
+  width: min(400px, 90vw);
+  margin: auto;
+  padding: 30px 24px;
+  border: 1px solid #dcd5ca;
+  border-radius: 12px;
+  background: var(--figma-canvas);
+  color: var(--figma-charcoal);
+  font: 400 16px/1.5 Montserrat, sans-serif;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.social-notice::backdrop { background: rgb(38 31 24 / 42%); }
+.social-notice p + p { margin: 12px 0 22px; font-size: 15px; }
+.social-notice button {
+  min-width: 132px;
+  padding: 10px 24px;
+  border-radius: 10px;
+  background: #795f46;
+  color: var(--figma-canvas);
+}

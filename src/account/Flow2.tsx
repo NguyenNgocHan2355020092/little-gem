@@ -39,7 +39,7 @@ export function Flow2() {
   window.addEventListener('resize',resize);window.addEventListener('popstate',pop);schedule(current.current);
   return()=>{cancel();window.removeEventListener('resize',resize);window.removeEventListener('popstate',pop);};
  },[]);
- function click(event:MouseEvent) { const target=event.target as HTMLElement;const node=target.closest<HTMLElement>('a[data-node-id]');const id=node?.dataset.nodeId||'';if(edges[id]){event.preventDefault();void go(edges[id],true);} }
+ function click(event:MouseEvent) { const target=event.target as HTMLElement;const node=target.closest<HTMLElement>('a[data-node-id], button[data-node-id]');const id=node?.dataset.nodeId||'';if(edges[id]){event.preventDefault();void go(edges[id],true);} }
  return <main className="viewport" aria-label="Account Flow 2">
   <div className="scaled-frame" style={{width:1728*scale,height:1117*scale}}>
    <div ref={scope} className="design-canvas account-design" style={{transform:`scale(${scale})`}} data-frame-id={frame} data-phase={busy?'animating':'settled'} onClick={click}>

@@ -1,20 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MotionConfig, motion, useMotionValue } from 'motion/react';
 import { useProducts } from './useProducts';
+import type { Product } from './product-data';
+import { relatedProducts } from './product-search.mjs';
 import { navigate } from './navigation';
 
-const demoPictures = ['', '1', '2', '3', '4'].map(suffix => '/assets/page2/246-485-imgProductMini' + suffix + '.png');
-
-export function MiniProductList({ scale }: { scale: number }) {
-  const [open, setOpen] = useState(false);
+export function MiniProductList({ scale, product }: { scale: number; product: Product }) {
+  const [panel, setPanel] = useState<'idle' | 'open' | 'closed'>('idle');
+  const open = panel === 'open';
   const [height, setHeight] = useState(window.innerHeight);
   const [selected, setSelected] = useState<string | null>(null);
-  const { products } = useProducts({});
-  const api = Boolean(import.meta.env.VITE_PRODUCTS_API_BASE_URL);
-  const items = api ? products.map(product => ({ id: product.id, slug: product.slug, name: product.name, src: product.mainPic }))
-    : demoPictures.map((src, index) => ({ id: 'mini-' + index, slug: '', name: 'Product ' + (index + 1), src }));
+  // Fetch across categories and elements only on the first open for this product.
+  const { products, loading, error, retry } = useProducts(panel === 'idle' ? null : {});
+  const items = useMemo(() => relatedProducts(products, product), [products, product]);
   const viewport = useRef<HTMLDivElement>(null);
+  const column = useRef<HTMLDivElement>(null);
+  const [minY, setMinY] = useState(0);
   const wasDragged = useRef(false);
   const y = useMotionValue(0);
   useEffect(() => {
@@ -23,23 +25,33 @@ export function MiniProductList({ scale }: { scale: number }) {
     return () => window.removeEventListener('resize', resize);
   }, []);
   useEffect(() => {
+    const measure = () => {
+      const minimum = Math.min(0, viewport.current!.clientHeight - 128 - column.current!.offsetHeight);
+      setMinY(minimum);
+      y.set(Math.max(minimum, Math.min(0, y.get())));
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(viewport.current!);
+    observer.observe(column.current!);
+    measure();
+    return () => observer.disconnect();
+  }, [y]);
+  useEffect(() => {
     const element = viewport.current!;
     const wheel = (event: WheelEvent) => {
       if (!open || event.ctrlKey) return;
       event.preventDefault();
-      // No upper/lower clamp: only the initial position clears the header.
-      y.stop(); y.set(y.get() - event.deltaY / scale);
+      // Keep the first and last products reachable even after a large wheel gesture.
+      y.stop(); y.set(Math.max(minY, Math.min(0, y.get() - event.deltaY / scale)));
     };
     element.addEventListener('wheel', wheel, { passive: false });
     return () => element.removeEventListener('wheel', wheel);
-  }, [open, scale, y]);
+  }, [open, scale, y, minY]);
   const viewportHeight = height / scale;
   const showMain = () => {
-    const item = items.find(item => item.id === selected);
-    if (api && item?.slug) navigate('/products/' + item.slug);
-    else window.scrollTo({ top: 0, behavior: 'smooth' });
+    navigate('/recommendations?from=' + encodeURIComponent(product.slug));
   };
-  return createPortal(<aside className="page2-mini-fixed" aria-label="Mini product list"
+  return createPortal(<aside className="page2-mini-fixed" aria-label="Danh sách sản phẩm thu gọn"
     style={{ left: Math.max(0, (document.documentElement.clientWidth - 1728 * scale) / 2), width: 276 * scale, height }}>
     <div className="page2-mini-design" style={{ transform: `scale(${scale})`, height: viewportHeight }}>
       <motion.div className="page2-mini-shade" initial={false} animate={{ width: open ? 276 : 0 }}
@@ -49,34 +61,39 @@ export function MiniProductList({ scale }: { scale: number }) {
         <motion.div className="page2-mini-slide" initial={false} animate={{ x: open ? 0 : -151 }}
           transition={{ duration: .3, ease: 'easeOut' }}>
           <MotionConfig transformPagePoint={point => ({ x: point.x / scale, y: point.y / scale })}>
-          <motion.div className="page2-mini-column" style={{ y }} drag="y" dragMomentum
+          <motion.div ref={column} className="page2-mini-column" style={{ y }} drag="y" dragMomentum
+            dragConstraints={{ top: minY, bottom: 0 }} dragElastic={0}
             onDragStart={() => { wasDragged.current = true; }}>
+            {loading && <p className="page2-mini-status" role="status">Đang tải sản phẩm…</p>}
+            {error && <div className="page2-mini-status" role="alert">Không thể tải danh sách.
+              <button className="page2-retry" onClick={retry}>Thử lại</button></div>}
+            {!loading && !error && !items.length && <p className="page2-mini-status" role="status">Chưa có sản phẩm.</p>}
             {items.map(item => <motion.button key={item.id} className="page2-mini-product"
               aria-label={item.name} aria-pressed={selected === item.id}
               onPointerDown={() => { wasDragged.current = false; }}
               onClick={() => {
                 if (wasDragged.current) return;
                 setSelected(item.id);
-                if (api) navigate('/products/' + item.slug);
+                navigate('/products/' + item.slug);
               }}
               whileHover={{ scale: 1.22 }} whileFocus={{ scale: 1.22 }}
               transition={{ type: 'spring', duration: 1.0220937728881836, bounce: .2 }}>
-              <img src={item.src} alt="" draggable={false} />
+              <img src={item.mainPic} alt="" draggable={false} loading="lazy" />
             </motion.button>)}
           </motion.div>
           </MotionConfig>
         </motion.div>
       </div>
-      <button className="page2-mini-toggle" aria-label={open ? 'Close mini product list' : 'Open mini product list'}
-        aria-expanded={open} onClick={() => setOpen(value => !value)}
+      <button className="page2-mini-toggle" aria-label={open ? 'Đóng danh sách sản phẩm' : 'Mở danh sách sản phẩm'}
+        aria-expanded={open} onClick={() => setPanel(open ? 'closed' : 'open')}
         style={{ top: Math.max(100, Math.min(463, viewportHeight / 2 - 82.5)) }}>
         <img src="/assets/page2/246-485-imgUnion1.svg" alt="" />
-        <span>{open ? 'CLOSE' : 'OPEN'}</span>
+        <span>{open ? 'ĐÓNG' : 'MỞ'}</span>
       </button>
-      <motion.button className="page2-mini-show" onClick={showMain} disabled={!open} tabIndex={open ? 0 : -1}
+      <motion.button className="page2-mini-show" onClick={showMain} disabled={!open || !items.length} tabIndex={open ? 0 : -1}
         initial={false} animate={{ opacity: open ? 1 : 0, y: open ? 0 : 22 }}
         transition={{ duration: .3, ease: 'easeOut' }} aria-hidden={!open}>
-        <img src="/assets/page2/mini-show-main.svg" alt="" /><span>Show in main section</span>
+        <img src="/assets/page2/mini-show-main.svg" alt="" /><span>Xem ở phần chính</span>
       </motion.button>
     </div>
   </aside>, document.body);

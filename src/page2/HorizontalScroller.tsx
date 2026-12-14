@@ -1,13 +1,15 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 
 /** Native scrolling for touch/trackpads, with mouse dragging and keyboard support.
  * Pointer distances are converted back to design pixels when the artboard is scaled.
  * A drag consumes its following click so it cannot open a product/lightbox by accident.
  */
-export function HorizontalScroller({ children, className = '', label, resetKey }: {
+export function HorizontalScroller({ children, className = '', label, resetKey, scrollerRef }: {
   children: ReactNode; className?: string; label: string; resetKey?: string;
+  scrollerRef?: RefObject<HTMLDivElement | null>;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const internalRef = useRef<HTMLDivElement>(null);
+  const ref = scrollerRef ?? internalRef;
   const drag = useRef<{ id: number; x: number; scroll: number; moved: boolean } | null>(null);
   const suppressClick = useRef(false);
   useEffect(() => { if (ref.current) ref.current.scrollLeft = 0; }, [resetKey]);

@@ -1,0 +1,53 @@
+name: Store API and SQL Server
+on:
+  push:
+    branches: ['feature/store-api-admin-cod']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_PID: Developer
+          # Disposable CI server only, never a deployed credential.
+          MSSQL_SA_PASSWORD: CI-Only-Sql!872634
+        ports:
+          - 1433:1433
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm ci --prefix server
+      - run: npm run build && npm test && npm run build --prefix server
+      - name: Wait for disposable SQL Server
+        working-directory: server
+        env:
+          TEST_SQL_PASSWORD: CI-Only-Sql!872634
+        run: |
+          node --input-type=module <<'JS'
+          import sql from 'mssql';
+          let ready=false;
+          for(let i=0;i<60;i++){
+            try{const p=await new sql.ConnectionPool({server:'localhost',user:'sa',password:process.env.TEST_SQL_PASSWORD,options:{encrypt:true,trustServerCertificate:true},connectionTimeout:2000}).connect();await p.close();ready=true;break;}catch{await new Promise(r=>setTimeout(r,2000));}
+          }
+          if(!ready)throw new Error('SQL Server did not start');
+          JS
+      - run: npm test --prefix server
+        env:
+          RUN_SQL_TESTS: 'true'
+          TEST_SQL_PASSWORD: CI-Only-Sql!872634
+      - name: Install browser for UI contract tests
+        run: server/node_modules/.bin/playwright install --with-deps chromium
+      - name: Browser contract tests
+        run: |
+          npm run dev -- --host 127.0.0.1 > /tmp/little-gem-vite.log 2>&1 &
+          curl --retry 10 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:5173/ > /dev/null
+          node server/tests/browser.mjs

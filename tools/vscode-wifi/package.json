@@ -1,0 +1,19 @@
+{
+  "name": "little-gem-wifi",
+  "publisher": "little-gem-local",
+  "displayName": "Little Gem Wi-Fi",
+  "description": "Hiện mã QR cho bản demo Little Gem trong VS Code trên máy Mac.",
+  "version": "1.0.0",
+  "engines": {"vscode": "^1.85.0"},
+  "main": "./extension.js",
+  "extensionKind": ["ui"],
+  "capabilities": {"untrustedWorkspaces": {"supported": false}},
+  "activationEvents": ["workspaceContains:little-gem/Demo-WiFi.command","workspaceContains:Demo-WiFi.command"],
+  "contributes": {
+    "commands": [{"command":"littleGem.showQR","title":"Little Gem: Hiện QR Wi-Fi","icon":"$(device-mobile)"}],
+    "menus": {
+      "editor/title": [{"when":"littleGem.available && resourceFilename == Demo-WiFi.command","command":"littleGem.showQR","group":"navigation@1"}],
+      "explorer/context": [{"when":"littleGem.available && resourceFilename == Demo-WiFi.command","command":"littleGem.showQR","group":"navigation@1"}]
+    }
+  }
+}

@@ -1,0 +1,4 @@
+.passcode-entry{position:relative;width:279px;height:34px}
+.passcode-entry>img{position:absolute;left:0;bottom:0;pointer-events:none}
+.passcode-entry input,.customer-store .live-auth .passcode-entry input:not([type=checkbox]){position:absolute;top:0;width:12.9032258%;height:33px;padding:0;border:0;background:transparent;text-align:center;font:300 24px/33px Montserrat,sans-serif;letter-spacing:normal;border-radius:0;box-shadow:none}
+.passcode-entry input:focus-visible,.customer-store .live-auth .passcode-entry input:focus-visible{outline:2px solid var(--field-focus);outline-offset:2px;border:0}
