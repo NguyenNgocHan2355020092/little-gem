@@ -57,7 +57,7 @@ export function CustomerAccount({ user, path, onUpdated }: { user: User; path: s
       <form className="account-design live-account" style={{ transform: `scale(${scale})` }} onSubmit={submit} onClick={click} aria-busy={busy}>
         {path === '/account/edit' ? <ChangeInfo profile={profile} busy={busy} onAvatar={avatar} /> : path === '/account/address' ? <AddAddress profile={profile} regions={regions} busy={busy} /> : <Profile profile={profile} busy={busy} onLogout={async () => {
           setBusy(true); setError('');
-          try { await api('/auth/logout', 'POST'); window.dispatchEvent(new Event('accountchange')); navigate('/login'); }
+          try { await api('/auth/logout', 'POST'); navigate('/login'); }
           catch (error) { setError((error as Error).message); } finally { setBusy(false); }
         }} />}
       </form>

@@ -1,9 +1,11 @@
 import { SocialIcons } from "../components/SocialIcons";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { api, ApiError, formatMoney, readCart, saveCart, type User, type CustomerProfile } from "./api";
+import { api, ApiError, formatMoney, notifyCartChange, readSelection, setCartQuantity, selectionKey, type User, type CustomerProfile } from "./api";
+import { useCart } from "./useCart";
 import { navigate } from "../page2/navigation";
 import { ElementDot } from "../page2/ElementDot";
 import { Admin } from "./Admin";
+import { OrderDetail, OrderList } from "./Orders";
 import "./commerce.css";
 import { OrderConfirmation, OnlinePayment } from "./PurchasePages";
 import { AccountScene } from "./AccountScene";
@@ -37,6 +39,19 @@ export function CommerceApp({ path }: { path: string }) {
   const [recoveryStep, setRecoveryStep] = useState(0);
   useEffect(() => { if (path !== "/account/recovery") setRecoveryStep(0); }, [path]);
   const [loggingOut, setLoggingOut] = useState(false);
+  useEffect(() => {
+    const refresh = () => setAuthAttempt(value => value + 1);
+    const sync = (event: StorageEvent) => {
+      if (event.key === "lg-session-change") refresh();
+    };
+    const restored = (event: PageTransitionEvent) => { if (event.persisted) refresh(); };
+    window.addEventListener("storage", sync);
+    window.addEventListener("pageshow", restored);
+    return () => {
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("pageshow", restored);
+    };
+  }, []);
   useLayoutEffect(() => {
     document.body.classList.add("commerce-mode");
     document.documentElement.classList.add("commerce-mode");
@@ -103,7 +118,7 @@ export function CommerceApp({ path }: { path: string }) {
         ) : path.startsWith("/account") ? (
           user ? <CustomerAccount user={user} path={path} onUpdated={setUser} /> : <Auth register={false} onLogin={setUser} notice={notice} onRegistered={() => {}} />
         ) : (
-          <OnlinePayment />
+          <OnlinePayment user={user} />
         ));
   return (
     <div className={path.startsWith("/admin") ? "commerce" : "customer-store"}>
@@ -215,7 +230,7 @@ function Auth({
       if (mounted.current && e instanceof ApiError && e.code === "FACEBOOK_LOCALHOST" && location.hostname === "127.0.0.1") {
         const page = new URL((register ? "/register" : "/login") + productQuery, location.origin);
         page.hostname = "localhost";
-        setError(<><a href={page.href}>Mở Little Gem trên localhost</a> để dùng Facebook. Giỏ hàng ở hai địa chỉ được lưu riêng.</>);
+        setError(<><a href={page.href}>Mở Little Gem trên localhost</a> để dùng Facebook. Đăng nhập cùng tài khoản để xem giỏ hàng đã lưu.</>);
       } else if (mounted.current) setError((e as Error).message);
     } finally {
       if (mounted.current) setBusy(false);
@@ -291,9 +306,9 @@ function CartQuantity({ quantity, maximum, disabled, onCommit }: {
       onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }} />
   </label>;
 }
-type PendingCheckout = { key: string; payload: string; customerId?: string };
+type PendingCheckout = { key: string; payload: string; customerId: string };
 function Cart({ user, checkout }: { user: User | null; checkout: boolean }) {
-  const [items, setItems] = useState(readCart);
+  const pendingKey = "lg-checkout:" + user?.id;
   const [products, setProducts] = useState<any[]>([]);
   const [regions, setRegions] = useState<any[]>([]);
   const draftKey = 'lg-delivery-' + (user?.id || 'guest');
@@ -310,18 +325,23 @@ function Cart({ user, checkout }: { user: User | null; checkout: boolean }) {
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const { items, loaded: cartLoaded, error: cartError } = useCart(user?.id, attempt, checkout);
   const [delivery, setDelivery] = useState<Record<string, string>>(draft.delivery);
   const [profile, setProfile] = useState<CustomerProfile>();
   const [profileError, setProfileError] = useState("");
   const [payment, setPayment] = useState("cod");
-  const [excluded, setExcluded] = useState<string[]>(() => {
-    try { const value = JSON.parse(sessionStorage.getItem("lg-cart-excluded") || "[]"); return Array.isArray(value) ? value.filter(id => typeof id === "string") : []; } catch { return []; }
-  });
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => checkout ? readSelection(user?.id) : []);
+  useEffect(() => {
+    if (!checkout && user) {
+      try { sessionStorage.removeItem(selectionKey(user.id)); } catch { /* Selection starts empty. */ }
+    }
+  }, [checkout, user?.id]);
   useEffect(() => {
     if (!checkout || !user) return;
     let active = true;
     api<CustomerProfile>("/account/profile").then(profile => {
       if (!active) return;
+      if (profile.id !== user.id) throw new Error("Tài khoản đã thay đổi. Hãy tải lại trang.");
       setProfile(profile);
       const address = profile.addresses.find(address => address.isDefault);
       setDelivery(current => ({ recipient: profile.name, phone: profile.phone || "", ...(address ? { recipient: address.recipient, phone: address.phone, address: address.address, ward: address.ward } : {}), ...current }));
@@ -335,29 +355,36 @@ function Cart({ user, checkout }: { user: User | null; checkout: boolean }) {
     }
   }, [checkout, user?.id, delivery, regionId, draftKey]);
   function toggle(id: string) {
-    const next = excluded.includes(id) ? excluded.filter(value => value !== id) : [...excluded, id];
-    try { sessionStorage.setItem("lg-cart-excluded", JSON.stringify(next)); setExcluded(next); } catch { setError("Không thể lưu lựa chọn sản phẩm."); }
+    if (!user) return;
+    const next = selectedIds.includes(id) ? selectedIds.filter(value => value !== id) : [...selectedIds, id];
+    try {
+      sessionStorage.setItem(selectionKey(user.id), JSON.stringify(next));
+      setSelectedIds(next);
+      setError("");
+    } catch { setError("Không thể lưu lựa chọn sản phẩm."); }
   }
   const [pending, setPending] = useState<PendingCheckout | null>(null);
   const [pendingError, setPendingError] = useState("");
   const submitting = useRef(false);
   useEffect(() => {
-    if (!checkout) return;
+    if (!checkout || !user) return;
     try {
-      const saved = JSON.parse(sessionStorage.getItem("lg-checkout") || "null");
-      if (saved && (typeof saved.payload !== "string" || typeof saved.key !== "string" || !/^[a-f0-9-]{36}$/i.test(saved.key))) throw new Error();
+      const saved = JSON.parse(sessionStorage.getItem(pendingKey) || "null");
+      if (saved && (saved.customerId !== user.id || typeof saved.payload !== "string" || typeof saved.key !== "string" || !/^[a-f0-9-]{36}$/i.test(saved.key))) throw new Error();
       if (saved) JSON.parse(saved.payload);
       setPending(saved);
     } catch {
       setPendingError("Không thể khôi phục yêu cầu đặt hàng. Hãy kiểm tra đơn hàng của bạn trước khi đặt lại.");
     }
-  }, [checkout]);
+  }, [checkout, pendingKey, user?.id]);
   useEffect(() => {
-    const sync = () => setItems(readCart());
-    window.addEventListener("cartchange", sync);
-    window.addEventListener("storage", sync);
-    return () => { window.removeEventListener("cartchange", sync); window.removeEventListener("storage", sync); };
-  }, []);
+    if (!user || !cartLoaded || cartError) return;
+    const remaining = selectedIds.filter(id => items.some(item => item.productId === id));
+    if (remaining.length === selectedIds.length) return;
+    setSelectedIds(remaining);
+    try { sessionStorage.setItem(selectionKey(user.id), JSON.stringify(remaining)); }
+    catch { setError("Không thể lưu lựa chọn sản phẩm."); }
+  }, [items, selectedIds, cartLoaded, cartError, user?.id]);
   useEffect(() => {
     let active = true;
     setLoaded(false);
@@ -376,7 +403,7 @@ function Cart({ user, checkout }: { user: User | null; checkout: boolean }) {
     ...item,
     product: products.find((p) => p.id === item.productId),
   }));
-  const selected = lines.filter(line => !excluded.includes(line.productId));
+  const selected = lines.filter(line => selectedIds.includes(line.productId));
   const invalid = selected.some(
     (i) => !i.product || i.quantity > i.product.stockQuantity,
   );
@@ -386,51 +413,46 @@ function Cart({ user, checkout }: { user: User | null; checkout: boolean }) {
   );
   const region = regions.find((r) => r.id === Number(regionId));
   const total = subtotal + (region?.fee || 0);
-  function change(id: string, value: number, remove = false) {
+  async function change(id: string, value: number, remove = false) {
+    const item = items.find(item => item.productId === id);
+    if (!user || busy || !item || item.quantity === value) return;
     setError("");
     const stock = products.find(product => product.id === id)?.stockQuantity || 0;
     if (!remove && (!Number.isInteger(value) || value < 1 || value > 999)) {
       setError("Số lượng phải là số nguyên từ 1 đến 999."); return;
     }
     if (!remove && value > stock) { setError(`Chỉ còn ${stock} sản phẩm.`); return; }
-    const next = readCart().map(item => item.productId === id ? { ...item, quantity: value } : item)
-      .filter(item => !remove || item.productId !== id);
+    setBusy(true);
     try {
-      saveCart(next); setItems(next);
-      if (remove) {
-        const remaining = excluded.filter(value => value !== id);
-        setExcluded(remaining);
-        sessionStorage.setItem('lg-cart-excluded', JSON.stringify(remaining));
-      }
-    }
-    catch (error) { setError((error as Error).message); }
+      await setCartQuantity(user.id, item, value);
+    } catch (error) {
+      setError((error as Error).message);
+      setAttempt(value => value + 1);
+    } finally { setBusy(false); }
   }
   async function sendOrder(intent: PendingCheckout) {
-    if (submitting.current || !user || (intent.customerId && intent.customerId !== user.id)) return;
+    if (submitting.current || !user || intent.customerId !== user.id) return;
     submitting.current = true;
     setBusy(true);
     setError("");
     try {
       const body = JSON.parse(intent.payload);
-      const order = await api("/orders", "POST", { ...body, requestKey: intent.key });
-      // Never report an accepted order as failed just because local cleanup failed.
+      const order = await api("/orders", "POST", { ...body, requestKey: intent.key, customerId: user.id });
+      // The server removes selected lines in the same transaction as the order.
+      notifyCartChange();
       try {
-        const remaining = readCart().map(item => ({ ...item, quantity: Math.max(0, item.quantity -
-          (body.items.find((bought: { productId: string; quantity: number }) => bought.productId === item.productId)?.quantity || 0))
-        })).filter(item => item.quantity > 0);
-        // Clear the retry intent first so a storage failure cannot subtract the cart twice.
-        sessionStorage.removeItem("lg-checkout");
-        saveCart(remaining);
-      } catch { /* The server has already confirmed the order; local cleanup is best-effort. */ }
-      try { sessionStorage.removeItem(draftKey); } catch { /* Order already accepted. */ }
+        sessionStorage.removeItem(pendingKey);
+        sessionStorage.removeItem(draftKey);
+        sessionStorage.removeItem(selectionKey(user.id));
+      } catch { /* Order already accepted. */ }
       navigate("/order-confirmation?order=" + order.id);
     } catch (error) {
       const failure = error as Error;
       setError(failure.message);
       // Only discard a key when the server definitively rejected it before creating an order.
-      if (error instanceof ApiError && (error.status === 400 || error.code === "CHECKOUT_CHANGED")) {
+      if (error instanceof ApiError && (error.status === 400 || error.code === "CHECKOUT_CHANGED" || error.code === "ACCOUNT_CHANGED")) {
         try {
-          sessionStorage.removeItem("lg-checkout");
+          sessionStorage.removeItem(pendingKey);
           setPending(null);
           if (error.code === "CHECKOUT_CHANGED") setAttempt(value => value + 1);
         } catch { setPendingError("Không thể cập nhật yêu cầu đã lưu. Hãy kiểm tra đơn hàng trước khi đặt lại."); }
@@ -449,7 +471,7 @@ function Cart({ user, checkout }: { user: User | null; checkout: boolean }) {
       payload: JSON.stringify({ ...form, items: selected.map(({ productId, quantity }) => ({ productId, quantity })), regionId: Number(regionId), expectedTotal: total, paymentMethod: "cod", deliveryMethod: "standard" }),
     };
     try {
-      sessionStorage.setItem("lg-checkout", JSON.stringify(intent));
+      sessionStorage.setItem(pendingKey, JSON.stringify(intent));
     } catch {
       setError("Không thể lưu yêu cầu đặt hàng. Hãy cho phép lưu dữ liệu trình duyệt rồi thử lại.");
       return;
@@ -469,7 +491,7 @@ function Cart({ user, checkout }: { user: User | null; checkout: boolean }) {
     </div>)}</div>}
     <dl><div><dt>Tạm tính</dt><dd>{formatMoney(checkout ? subtotal : original)}</dd></div>{!checkout && <div className="savings"><dt>Tiết kiệm</dt><dd>−{formatMoney(original - subtotal)}</dd></div>}<div><dt>Phí giao hàng</dt><dd>{checkout ? region ? formatMoney(region.fee) : 'Chọn khu vực để tính phí' : 'Khi đặt hàng'}</dd></div></dl>
     <div className="summary-total"><span>Tổng cộng</span><strong>{formatMoney(checkout ? total : subtotal)}</strong></div>
-    {checkout ? <><button className="customer-button" form="checkout-form" disabled={busy || invalid || !region || !selected.length || payment !== 'cod' || !user || !!pending || !!pendingError} aria-label="Xác nhận đặt hàng COD">{busy ? 'Đang đặt hàng…' : 'Xác nhận đặt hàng'}</button><Link to="/cart">Quay lại giỏ hàng</Link></> : invalid ? <p role="alert">Hãy sửa số lượng hoặc bỏ sản phẩm không còn hàng trước khi đặt hàng.</p> : selected.length ? <Link to="/checkout">Tiến hành đặt hàng</Link> : <p>Chọn ít nhất một sản phẩm để đặt hàng.</p>}
+    {checkout ? <><button className="customer-button" form="checkout-form" disabled={busy || invalid || !region || !selected.length || payment !== 'cod' || !user || !!pending || !!pendingError} aria-label="Xác nhận đặt hàng COD">{busy ? 'Đang đặt hàng…' : 'Xác nhận đặt hàng'}</button><Link to="/cart">Quay lại giỏ hàng</Link></> : invalid ? <p role="alert">Hãy sửa số lượng hoặc bỏ sản phẩm không còn hàng trước khi đặt hàng.</p> : busy ? <p role="status">Đang cập nhật giỏ hàng…</p> : selected.length ? <Link to="/checkout">Tiến hành đặt hàng</Link> : <p>Chọn ít nhất một sản phẩm để đặt hàng.</p>}
     <p className="summary-note">{checkout ? 'Kiểm tra thông tin và tổng tiền trước khi xác nhận.' : 'Phí giao hàng được tính khi đặt hàng.'}</p>
   </aside>;
   return <section className={checkout ? 'checkout-page' : 'cart-page'} data-node-id={checkout ? '2038:948' : '2028:616'}>
@@ -478,9 +500,9 @@ function Cart({ user, checkout }: { user: User | null; checkout: boolean }) {
     <p role="alert">{error}</p>
     {checkout && pendingError && <p role="alert">{pendingError} <Link to="/orders">Xem đơn hàng</Link></p>}
     {checkout && pending ? <div className="notice"><p>Có yêu cầu đặt hàng đang chờ xác nhận kết quả. Kiểm tra lại yêu cầu này trước khi đặt đơn mới.</p>
-      {user && (!pending.customerId || pending.customerId === user.id) ? <button disabled={busy || !!pendingError} onClick={() => sendOrder(pending)}>{busy ? 'Đang kiểm tra…' : 'Kiểm tra lại đơn vừa gửi'}</button> : <Link to="/login">Đăng nhập</Link>}<p><Link to="/orders">Xem đơn hàng của tôi</Link></p></div>
-    : loadError ? <div><p role="alert">{loadError}</p><button onClick={() => setAttempt(value => value + 1)}>Tải lại giỏ hàng</button></div>
-    : !loaded ? <p role="status">Đang tải giỏ hàng…</p>
+      {user && pending.customerId === user.id ? <button disabled={busy || !!pendingError} onClick={() => sendOrder(pending)}>{busy ? 'Đang kiểm tra…' : 'Kiểm tra lại đơn vừa gửi'}</button> : <Link to="/login">Đăng nhập</Link>}<p><Link to="/orders">Xem đơn hàng của tôi</Link></p></div>
+    : loadError || cartError ? <div><p role="alert">{loadError || cartError}</p><button onClick={() => setAttempt(value => value + 1)}>Tải lại giỏ hàng</button></div>
+    : !loaded || !cartLoaded ? <p role="status">Đang tải giỏ hàng…</p>
     : !items.length ? <p>Giỏ hàng trống. <Link to="/">Xem sản phẩm</Link></p>
     : !checkout ? <div className="cart-layout"><div className="cart-lines"><div className="cart-caption"><span>SẢN PHẨM ĐÃ CHỌN</span><span>{count} sản phẩm</span></div>{lines.map(line => <article className="cart-line" key={line.productId}>
       {line.product && <img className="cart-image" src={line.product.cardPic} alt={line.product.name} />}
@@ -490,11 +512,14 @@ function Cart({ user, checkout }: { user: User | null; checkout: boolean }) {
         <div className="quantity-control"><button type="button" aria-label={'Giảm số lượng ' + line.product?.name} disabled={busy || line.quantity <= 1} onClick={() => change(line.productId, line.quantity - 1)}>−</button><CartQuantity quantity={line.quantity} maximum={Math.min(999, line.product?.stockQuantity || 0)} disabled={!line.product?.stockQuantity || busy} onCommit={value => change(line.productId, value)} /><button type="button" aria-label={'Tăng số lượng ' + line.product?.name} disabled={busy || line.quantity >= Math.min(999, line.product?.stockQuantity || 0)} onClick={() => change(line.productId, line.quantity + 1)}>+</button></div>
         <button className="remove-item" disabled={busy} onClick={() => change(line.productId, 0, true)}>Bỏ khỏi giỏ</button>
         {line.product && line.quantity > line.product.stockQuantity && <p role="alert">Chỉ còn {line.product.stockQuantity} sản phẩm.</p>}
-      </div><input className="cart-select" type="checkbox" aria-label={'Chọn ' + (line.product?.name || 'sản phẩm')} checked={!excluded.includes(line.productId)} onChange={() => toggle(line.productId)} />
+      </div><input className="cart-select" type="checkbox" aria-label={'Chọn ' + (line.product?.name || 'sản phẩm')} checked={selectedIds.includes(line.productId)} onChange={() => toggle(line.productId)} />
     </article>)}</div>{summary}</div>
+    : !selected.length ? <p>Chưa chọn sản phẩm. <Link to="/cart">Quay lại giỏ hàng</Link></p>
     : <div className="checkout-layout"><form id="checkout-form" onSubmit={place}>
       {!user ? <p><Link to="/login?returnTo=/checkout">Đăng nhập để đặt hàng</Link></p> : <>
       <fieldset disabled={busy || !!pendingError}><legend><span>01</span> Thông tin khách hàng</legend><p>Kiểm tra thông tin nhận hàng trước khi xác nhận.</p>
+      {user.role === "customer" && profile && (!profile.phone || !profile.addresses.length) &&
+        <p>Sau khi đặt hàng thành công, hệ thống sẽ bổ sung thông tin còn thiếu vào hồ sơ của bạn{!profile.phone && !profile.addresses.length ? " gồm số điện thoại và địa chỉ giao hàng mặc định" : !profile.phone ? " (số điện thoại)" : " (địa chỉ giao hàng mặc định)"}.</p>}
       {profileError && <p role="alert">Không tải được địa chỉ đã lưu. Bạn có thể nhập bên dưới. {profileError}</p>}
       {!!profile?.addresses.length && <label className="saved-address-picker">Địa chỉ đã lưu<select aria-label="Địa chỉ đã lưu" value={profile.addresses.find(address => address.address === delivery.address && address.ward === delivery.ward && address.recipient === delivery.recipient && address.phone === delivery.phone && String(address.regionId) === regionId)?.id || ''} onChange={event => { const address = profile.addresses.find(address => address.id === event.target.value); if (address) { setDelivery(current => ({ ...current, recipient: address.recipient, phone: address.phone, address: address.address, ward: address.ward })); setRegionId(address.regionId ? String(address.regionId) : ''); } else { setDelivery(current => ({ ...current, address: '', ward: '' })); setRegionId(''); } }}><option value="">Nhập địa chỉ khác</option>{profile.addresses.map(address => <option key={address.id} value={address.id}>{address.address}, {address.ward}, {address.region}</option>)}</select></label>}
       <div className="field-pair">{field('recipient', 'Người nhận', { required: true, maxLength: 200, autoComplete: 'name' })}{field('phone', 'Số điện thoại', { type: 'tel', required: true, pattern: '(0|\\+84)[0-9]{9,10}', autoComplete: 'tel' })}</div>
@@ -508,257 +533,6 @@ function Cart({ user, checkout }: { user: User | null; checkout: boolean }) {
       </>}
     </form>{summary}</div>}
   </section>;
-}
-
-export function OrderList({
-  user,
-  admin = false,
-}: {
-  user: User | null;
-  admin?: boolean;
-}) {
-  const [rows, setRows] = useState<any[]>([]);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let active = true;
-    setRows([]); setError(""); setLoading(true);
-    if (user) api<any[]>(admin ? "/admin/orders" : "/orders")
-      .then(rows => { if (active) setRows(rows); })
-      .catch(e => { if (active) setError(e.message); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [user, admin, attempt]);
-  if (!user) return <Link to="/login">Đăng nhập để xem đơn hàng</Link>;
-  return (
-    <>
-      <h1>{admin ? "Quản lý đơn hàng" : "Đơn hàng của tôi"}</h1>
-      <p role="alert">{error}</p>
-      {loading ? <p role="status">Đang tải đơn hàng…</p> : error ? <button onClick={() => setAttempt(value => value + 1)}>Tải lại danh sách đơn</button> : <table>
-        <thead>
-          <tr>
-            <th>Mã đơn</th>
-            <th>Trạng thái</th>
-            <th>Tổng tiền</th>
-            <th>Thu tiền</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((o) => (
-            <tr key={o.id}>
-              <td>
-                <Link to={"/orders/" + o.id}>{o.number}</Link>
-              </td>
-              <td>{statusName[o.status]}</td>
-              <td>{formatMoney(o.total, o.currency)}</td>
-              <td>
-                {o.paymentStatus === "succeeded"
-                  ? "Đã thu"
-                  : o.paymentStatus === "cancelled" ? "Đã hủy" : "Chưa thu"}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>}
-      {!loading && !rows.length && !error && <p>Chưa có đơn hàng.</p>}
-    </>
-  );
-}
-export const statusName: Record<string, string> = {
-  pending: "Chờ xác nhận",
-  confirmed: "Đã xác nhận",
-  processing: "Đang chuẩn bị",
-  shipped: "Đã giao cho đơn vị vận chuyển",
-  delivered: "Giao thành công",
-  cancelled: "Đã hủy",
-};
-function OrderDetail({ id, user }: { id: string; user: User | null }) {
-  const [order, setOrder] = useState<any>();
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const request = useRef(0);
-  async function load() {
-    const current = ++request.current;
-    setLoading(true); setOrder(undefined);
-    try {
-      const result = await api("/orders/" + id);
-      if (current === request.current) setOrder(result);
-    } catch (e) {
-      if (current === request.current) setError((e as Error).message);
-    } finally {
-      if (current === request.current) setLoading(false);
-    }
-  }
-  useEffect(() => {
-    setError("");
-    if (user) void load();
-    return () => { request.current++; };
-  }, [id, user]);
-  async function update(status: string) {
-    if (busy) return;
-    const reason = prompt("Lý do / ghi chú thay đổi trạng thái");
-    if (!reason?.trim()) return;
-    setBusy(true);
-    setError("");
-    try {
-      await api("/orders/" + id + "/status", "PATCH", {
-        status,
-        version: order.version,
-        reason,
-      });
-      await load();
-    } catch (e) {
-      setError((e as Error).message);
-      await load();
-    } finally {
-      setBusy(false);
-    }
-  }
-  if (!user) return <Link to="/login">Đăng nhập để xem đơn hàng</Link>;
-  const staff = user.role !== "customer";
-  return (
-    <>
-      <p role="alert">{error}</p>
-      {loading && <p role="status">Đang tải chi tiết đơn…</p>}
-      {!loading && !order && <button onClick={() => { setError(""); void load(); }}>Tải lại đơn hàng</button>}
-      {order && (
-        <>
-          <h1 className="order-detail-title">Đơn hàng <span>{order.number}</span></h1>
-          <p>{statusName[order.status]}</p>
-          {order.createdAt && <p>Ngày đặt: {new Date(order.createdAt).toLocaleString("vi-VN")}</p>}
-          {order.note && <p>Ghi chú: {order.note}</p>}
-          <p>
-            {order.recipient} — {order.phone}
-          </p>
-          <p>
-            {order.address}, {order.ward}, {order.region}
-          </p>
-          <table>
-            <thead>
-              <tr>
-                <th>Sản phẩm</th>
-                <th>Số lượng</th>
-                <th>Đơn giá</th>
-                <th>Thành tiền</th>
-              </tr>
-            </thead>
-            <tbody>
-              {order.items.map((i: any, index: number) => (
-                <tr key={index}>
-                  <td><div className="order-item">{i.image && <img src={i.image} alt={i.name} />}<div>{i.name}{i.material && <p>Chất liệu: {i.material}</p>}</div></div></td>
-                  <td>{i.quantity}</td>
-                  <td>{formatMoney(i.price, order.currency)}</td>
-                  <td>{formatMoney(i.total, order.currency)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p>Phí giao hàng: {formatMoney(order.shipping, order.currency)}</p>
-          <p>
-            Tổng: <strong>{formatMoney(order.total, order.currency)}</strong>
-          </p>
-          <p>
-            COD:{" "}
-            {order.payments.some((p: any) => p.status === "succeeded")
-              ? "Đã thu tiền"
-              : order.status === "cancelled" ? "Đã hủy thu COD" : "Chưa ghi nhận thu tiền"}
-          </p>
-          <p>{order.invoice.message}</p>
-          <button onClick={() => window.print()}>
-            In phiếu đơn hàng nội bộ
-          </button>
-          <div className="actions">
-            {["pending", "confirmed", "processing"].includes(order.status) && (
-              <button disabled={busy} onClick={() => update("cancelled")}>
-                Hủy đơn
-              </button>
-            )}
-            {staff &&
-              (
-                {
-                  pending: "confirmed",
-                  confirmed: "processing",
-                  processing: "shipped",
-                  shipped: "delivered",
-                } as Record<string, string>
-              )[order.status] && (
-                <button
-                  disabled={busy}
-                  onClick={() =>
-                    update(
-                      (
-                        {
-                          pending: "confirmed",
-                          confirmed: "processing",
-                          processing: "shipped",
-                          shipped: "delivered",
-                        } as Record<string, string>
-                      )[order.status],
-                    )
-                  }
-                >
-                  {
-                    statusName[
-                      (
-                        {
-                          pending: "confirmed",
-                          confirmed: "processing",
-                          processing: "shipped",
-                          shipped: "delivered",
-                        } as Record<string, string>
-                      )[order.status]
-                    ]
-                  }
-                </button>
-              )}
-            {staff &&
-              order.status === "delivered" &&
-              order.payments.some((p: any) => p.status === "pending") && (
-                <button
-                  disabled={busy}
-                  onClick={async () => {
-                    if (
-                      !confirm(
-                        "Bạn xác nhận đã thực nhận tiền COD của đơn này?",
-                      )
-                    )
-                      return;
-                    setBusy(true);
-                    setError("");
-                    try {
-                      await api("/admin/orders/" + id + "/collect-cod", "POST");
-                      await load();
-                    } catch (e) {
-                      setError((e as Error).message);
-                      await load();
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                >
-                  Xác nhận đã nhận tiền COD
-                </button>
-              )}
-          </div>
-          <h2>Lịch sử đơn hàng</h2>
-          <ul>
-            {order.history.map((h: any, index: number) => (
-              <li key={index}>
-                {new Date(h.at).toLocaleString("vi-VN")} —{" "}
-                {statusName[h.toStatus]} — {h.actorName || "Tác nhân cũ"}{" "}
-                {h.actorDeleted && (
-                  <strong className="deleted">Tài khoản đã xóa</strong>
-                )}{" "}
-                — {h.reason}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </>
-  );
 }
 
 function Profile({ user }: { user: User | null }) {

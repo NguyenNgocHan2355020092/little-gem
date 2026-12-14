@@ -34,4 +34,6 @@ CHROMIUM_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' npm
 
 Có thể đặt `UI_BASE_URL` nếu dùng cổng khác. Để chạy SQL, cấu hình `RUN_SQL_TESTS=true`, `TEST_SQL_HOST`, `TEST_SQL_PORT`, `TEST_SQL_PASSWORD` qua môi trường rồi chạy `node --import tsx --test tests/integration.test.ts`. Dùng SQL Server phát triển cho phép tạo/xóa database và login thử; không ghi mật khẩu vào Git.
 
-Trạng thái đơn không tự cập nhật theo thời gian thực: tải lại trang để xem thay đổi mới; sau yêu cầu hủy giao diện tự tải lại. Quyền và trạng thái hợp lệ luôn được kiểm tra tại backend, kể cả khi trang đang hiển thị dữ liệu cũ.
+## Cập nhật ngày 14/12/2026
+
+Đơn COD mới được tự duyệt trong giao dịch đặt hàng. Trang đơn hàng tự kiểm tra trạng thái mỗi 15 giây khi đang mở, khi quay lại thẻ trình duyệt và sau các thao tác trên đơn. Máy chủ kiểm tra chủ đơn và trạng thái hiện tại trước khi cho khách xác nhận nhận hàng. Khách có thể viết đánh giá cho từng sản phẩm ngay sau khi nhận hàng. Xem [hướng dẫn vận hành và đánh giá](BACKEND_ADMIN_VI.md#đánh-giá-sản-phẩm).

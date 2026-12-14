@@ -37,7 +37,7 @@ Các phần 3–8 chưa được xử lý trong lượt phần 2.
 
 - Đăng ký/đăng nhập/đăng xuất đã kiểm tra; lỗi đăng ký không còn lẫn sang form đăng nhập; phân biệt lỗi tải tài khoản với phiên chưa đăng nhập và có nút thử lại.
 - Đăng xuất an toàn khi lặp lại hoặc phiên đã bị thu hồi; vẫn kiểm tra nguồn yêu cầu và mã xác nhận CSRF.
-- Giỏ hàng phục hồi dữ liệu hợp lệ, gộp sản phẩm trùng, đồng bộ hai tab và thông báo lỗi lưu trình duyệt.
+- Giỏ hàng nhập dữ liệu riêng hợp lệ, đồng bộ giữa hai thiết bị cùng tài khoản và tách biệt khi chuyển tài khoản. Kiểm tra xung đột số lượng và lỗi lưu trên máy chủ.
 - Thêm sản phẩm kiểm tra cả số đã có trong giỏ với tồn kho đang hiển thị; chỉnh số lượng có validation, sản phẩm hết/ngừng bán vẫn xóa được.
 - API phí giao hàng chỉ được tải ở checkout; lỗi phí không làm hỏng trang giỏ. Có tải lại khi API sản phẩm lỗi.
 - Đã chạy test tài khoản trên SQL Server thật bằng database tạm riêng; không sửa tài khoản hoặc dữ liệu cửa hàng. Kết quả và lệnh tái lập: [PART3_ACCOUNT_CART_VI.md](PART3_ACCOUNT_CART_VI.md).

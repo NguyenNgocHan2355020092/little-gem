@@ -19,10 +19,10 @@ export function useAddToCart(product: Product) {
     setCartError('');
     setAdded(false);
     try {
-      await api<User>('/auth/me');
+      const user = await api<User>('/auth/me');
       if (!mounted.current) return;
-      addToCart(product.id, quantity, product.stockQuantity || 0);
-      setAdded(true);
+      await addToCart(user.id, product.id, quantity, product.stockQuantity || 0);
+      if (mounted.current) setAdded(true);
     } catch (error) {
       if (!mounted.current) return;
       if (error instanceof ApiError && error.status === 401) {

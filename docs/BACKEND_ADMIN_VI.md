@@ -18,6 +18,9 @@ Cần Node.js 24 và SQL Server LittleGem hiện có (container của bạn ở 
    Chạy tiếp `little-gem-database/07_customer_profile.sql` để bổ sung hồ sơ khách hàng và quyền lưu địa chỉ.
    Chạy `little-gem-database/09_special_programs.sql` sau file 06 để tạo bảng banner và cấp quyền cho ứng dụng. Có thể chạy lại mà vẫn giữ các banner đã nhập.
    Nếu dùng Google hoặc Facebook, chạy thêm `little-gem-database/10_customer_identities.sql` và làm theo [hướng dẫn OAuth local](OAUTH_LOCAL_VI.md).
+   Chạy [11_catalog_deletion.sql](../little-gem-database/11_catalog_deletion.sql) sau file 09, trước khi khởi động API mới. Script giữ nguyên sản phẩm và banner đã nhập, có thể chạy lại.
+   Chạy [12_account_carts.sql](../little-gem-database/12_account_carts.sql) để bật [giỏ hàng đồng bộ theo tài khoản](PART3_ACCOUNT_CART_VI.md). Script chỉ cấp thêm quyền `INSERT` trên `dbo.Carts` và `INSERT`, `UPDATE`, `DELETE` trên `dbo.CartItems` cho role `little_gem_app`.
+   Sau file 12, chạy [13_product_reviews.sql](../little-gem-database/13_product_reviews.sql) trước khi chạy API mới. Script tạo bảng `dbo.ProductReviews` và cấp quyền thêm đánh giá cho ứng dụng. Có thể chạy lại an toàn. Khi quay về phiên bản ứng dụng cũ, giữ bảng để bảo toàn đánh giá đã gửi.
 4. Dùng công cụ quản trị SQL tạo một SQL Login riêng với mật khẩu mạnh, ánh xạ thành database user; thêm user vào role `little_gem_app` theo ví dụ cuối file 06. **Không dùng `sa` trong ứng dụng.** Đừng đưa mật khẩu lên Git hoặc vào chat. SQL Login này khác tài khoản chủ cửa hàng trên website.
 5. Từ thư mục `little-gem 4.0`, chuyển vào ứng dụng `little-gem/` (không chạy frontend prototype ở gốc):
 
@@ -74,9 +77,30 @@ Các đường dẫn migration ở trên tính từ `little-gem 4.0`; từ thư 
 4. Để xuất bản cần ảnh danh sách, ảnh chính và ảnh nền. Ảnh chi tiết có thứ tự riêng. Có thể chọn PNG, JPEG hoặc WebP từ máy hoặc Google Drive, tối đa 20 MB và 40 triệu điểm ảnh mỗi tệp. Máy chủ kiểm tra và lưu bản WebP với tên riêng, giữ nguyên ảnh cũ.
 5. Điều chỉnh kho: nhập số tăng/giảm và lý do. Thao tác tạo bút toán kho và nhật ký trong cùng transaction. Không sửa tay cột tồn kho.
 6. Chọn Best-selling/Just arrived thủ công. Có thể chọn cả hai hoặc không nhóm nào.
-7. Khách đăng ký/đăng nhập, thêm giỏ, chọn khu vực, nhập người nhận/địa chỉ, đặt COD. Tồn kho giảm ngay khi tạo đơn thành công. Chưa có cơ chế giữ hàng trong giỏ.
-8. Người bán xác nhận → chuẩn bị → giao đơn vị vận chuyển → giao thành công. Sau khi **thực nhận tiền COD**, bấm xác nhận nhận tiền. Giao thành công chưa tự tính là đã thu.
-9. Đơn còn chờ/xác nhận/chuẩn bị được hủy; kho hoàn đúng một lần. Sau khi giao vận chuyển, hệ thống chặn hủy. Đổi/trả sau giao chưa triển khai.
+7. Khách đăng nhập, thêm hàng vào giỏ, đánh dấu những món muốn mua và đặt COD. Mỗi lần mở giỏ, các ô chọn đều để trống. Khi đơn thành công, hệ thống bổ sung số điện thoại nếu hồ sơ còn thiếu và lưu địa chỉ giao hàng đầu tiên làm mặc định nếu khách chưa có địa chỉ. Tên người nhận được lưu cùng địa chỉ. Tên đăng ký và các thông tin đã có được giữ nguyên. Tồn kho giảm khi tạo đơn thành công.
+8. Hệ thống tự duyệt đơn COD mới sau khi kiểm tra giá, phí giao hàng và tồn kho. Lịch sử ghi cả hai mốc **Chờ duyệt** và **Đã duyệt**. Gửi lại cùng yêu cầu đặt hàng không tạo thêm đơn hay trừ kho lần nữa.
+9. Vào **Quản lý đơn hàng** (`/admin?tab=orders`), mở chi tiết, chọn **Bắt đầu chuẩn bị** rồi **Bàn giao vận chuyển** khi giao hàng cho đơn vị vận chuyển. Lúc này khách thấy **Đang giao** và có thể xác nhận đã nhận hàng. Nếu đã có xác nhận giao thành công từ đơn vị vận chuyển, người bán cũng có thể chọn **Xác nhận đã giao**.
+10. Khi **thực nhận tiền COD**, người bán chọn **Xác nhận đã nhận tiền COD**. Duyệt đơn, xác nhận giao hàng và viết đánh giá đều giữ nguyên trạng thái thu tiền.
+11. Khách được hủy đơn khi còn chờ duyệt, đã duyệt hoặc đang chuẩn bị. Kho hoàn đúng một lần. Sau khi bàn giao cho đơn vị vận chuyển, hệ thống chặn hủy. Đổi trả sau giao chưa triển khai.
+
+## Đánh giá sản phẩm
+
+Khách mở **Đơn hàng của tôi** → **Theo dõi đơn**. Khi nhận đủ sản phẩm của đơn đang giao, bấm **Đã nhận được hàng**. Trang chuyển tới mục **Sản phẩm đã mua**. Chọn **Viết đánh giá** cạnh từng món, chấm từ 1 đến 5 sao và gửi. Bình luận không bắt buộc, tối đa 1.000 ký tự. Khách cũng có thể viết đánh giá dưới thư viện ảnh trên trang sản phẩm đã nhận.
+
+Mỗi tài khoản được đánh giá một lần cho mỗi sản phẩm, kể cả khi mua lại. Đánh giá được hiển thị ngay trên trang sản phẩm. Mỗi món đã gửi có nhãn **Đã đánh giá** và số sao. Khi tất cả các món đã được đánh giá, danh sách và tiến trình đơn của khách chuyển sang **Đã đánh giá**. Trạng thái giao hàng trong hệ thống vẫn là `delivered`.
+
+Mọi người đều xem được điểm trung bình và tối đa 5 đánh giá mới nhất. Kéo ngang hoặc dùng nút mũi tên để đọc. Khi có hơn 5 đánh giá, **Xem thêm** mở danh sách tự tải tiếp khi cuộn. Tên người mua được che một phần. Đánh giá gắn với mã định danh sản phẩm, nên sản phẩm mới dùng lại đường dẫn cũ sẽ có danh sách riêng.
+
+API `GET /api/products/:productId/reviews` trả về các nhận xét mới nhất. Truyền giá trị `nextBefore` vào tham số `before` để đọc tiếp. Khi nhận `POST` tới cùng địa chỉ, máy chủ xác minh phiên đăng nhập, sản phẩm và đơn đã giao trước khi lưu.
+
+## Xóa sản phẩm và chương trình đặc biệt
+
+Chủ cửa hàng và nhân viên bán hàng có thể thao tác tại `/admin`. Kiểm tra tên, mã hoặc vị trí trong hộp xác nhận trước khi xóa.
+
+- Trong **Sản phẩm & kho**, chọn **Ngừng bán** để giữ sản phẩm trong danh sách và có thể mở bán lại. Chọn **Xóa sản phẩm** để gỡ khỏi cửa hàng, danh sách quản trị và thống kê tồn kho. Có thể dùng lại mã và đường dẫn cho một sản phẩm mới. Banner liên kết sẽ tự ẩn. Chọn **Sửa banner** để gán sản phẩm khác, rồi bật lại **Hiện trên trang chủ**.
+- Trong **Chương trình đặc biệt**, chọn **Xóa banner** để gỡ riêng banner khỏi trang chủ và danh sách quản trị. Sản phẩm và các banner khác vẫn được giữ. Để tạm ẩn banner, chọn **Sửa banner** rồi bỏ chọn **Hiện trên trang chủ**.
+
+Hệ thống ghi thời điểm xóa và lịch sử thao tác, giữ đơn hàng, giao dịch kho và tệp ảnh. Trang quản trị không có chức năng hoàn tác sau khi xác nhận xóa. Nếu một mục vừa được người khác cập nhật, hãy tải lại danh sách và kiểm tra lại trước khi xóa.
 
 ## Chọn ảnh sản phẩm từ Google Drive
 
@@ -159,6 +183,8 @@ Bộ Node test cũ bảo vệ prototype animation. Test mới kiểm tra validat
 Test tích hợp SQL thực nằm ở `server/tests/integration.test.ts`. Nó chỉ chạy khi RUN_SQL_TESTS=true và tạo database tên LittleGemTest_<ngẫu nhiên>, sau đó xóa database thử này. Nó không dùng database LittleGem của bạn. Cần một SQL Server **thử nghiệm riêng** cùng TEST_SQL_PASSWORD (quyền tạo database/login), TEST_SQL_HOST/PORT nếu khác localhost:1433. Workflow `.github/workflows/store-api.yml` cung cấp SQL Server 2022 dùng một lần để kiểm thử. Không đặt mật khẩu server thật vào workflow.
 
 Bộ tích hợp kiểm tra phân quyền SQL thật, giao dịch đặt đơn, hai khách tranh hàng cuối, gửi/hủy lặp, giá snapshot, cập nhật xung đột, thu COD, khóa/xóa phiên, giữ audit và chặn sửa/xóa audit.
+
+Kiểm thử đánh giá dùng database tạm của bộ tích hợp trên. Sau khi dựng frontend, đặt thêm `RUN_REVIEW_BROWSER=true` và `CHROMIUM_PATH` nếu cần dùng Chrome đã cài để kiểm tra từ đơn đang giao, khách xác nhận nhận hàng đến khi một khách khác đọc được nhận xét. Lệnh `npm run test:catalog:browser --prefix server` dùng dữ liệu giả lập để kiểm tra kéo ngang, mở danh sách và gửi đánh giá trên frontend đang chạy ở cổng 5180. Lệnh `npm run test:orders:browser --prefix server` kiểm tra việc bàn giao vận chuyển, xác nhận nhận hàng và tiến độ đánh giá từng món.
 
 ## Phạm vi trước khi bán thật
 

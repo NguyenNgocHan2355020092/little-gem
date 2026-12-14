@@ -1,48 +1,89 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readCart, saveCart, addToCart } from '../../src/commerce/api.ts';
-let stored: string | null = null;
+import { loadCart, setCartQuantity, addToCart, ApiError } from '../../src/commerce/api.ts';
+const stored = new Map<string, string>();
 const events: string[] = [];
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
-  getItem: () => stored,
-  setItem: (_key: string, value: string) => { stored = value; },
+  removeItem: (key: string) => stored.delete(key),
+  getItem: (key: string) => stored.get(key) ?? null,
+  setItem: (key: string, value: string) => { stored.set(key, value); },
 } });
 Object.defineProperty(globalThis, 'window', { configurable: true, value: {
   dispatchEvent: (event: Event) => { events.push(event.type); },
 } });
-test.beforeEach(() => { stored = null; events.length = 0; });
-test('cart recovers valid rows, discards malformed data and merges duplicate IDs', () => {
-  stored = JSON.stringify([null, {}, { productId: '1', quantity: 2 }, { productId: '1', quantity: 3 },
+const realFetch = globalThis.fetch;
+const item = { productId: '1', quantity: 2 };
+const oldKey = 'little-gem-cart:42';
+test.beforeEach(() => { stored.clear(); events.length = 0; });
+test.afterEach(() => { globalThis.fetch = realFetch; });
+
+test('concurrent loads import only the signed-in account once, cleaning malformed lines', async () => {
+  stored.set(oldKey, JSON.stringify([null, {}, item, { productId: '1', quantity: 3 },
     { productId: '', quantity: 1 }, { productId: '2', quantity: 0 }, { productId: '3', quantity: 1.5 },
-    { productId: '9223372036854775808', quantity: 1 }]);
-  assert.deepEqual(readCart(), [{ productId: '1', quantity: 5 }]);
+    { productId: '9223372036854775808', quantity: 1 }]));
+  const calls: string[] = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push(String(url));
+    if (init?.method === 'POST') assert.deepEqual(JSON.parse(String(init.body)), {
+      customerId: '42', items: [{ productId: '1', quantity: 5 }],
+    });
+    return Response.json({ customerId: '42', items: [item] });
+  };
+  await Promise.all([loadCart('42'), loadCart('42')]);
+  assert.equal(stored.has(oldKey), false);
+  assert.deepEqual((await loadCart('42')).items, [item]);
+  assert.deepEqual(calls, ['/api/cart/import', '/api/cart']);
 });
-test('adding respects current stock including quantities already in cart', () => {
-  addToCart('1', 2, 3);
-  assert.throws(() => addToCart('1', 2, 3), /Chỉ còn 3/);
-  assert.deepEqual(readCart(), [{ productId: '1', quantity: 2 }]);
-  addToCart('1', 1, 3);
-  assert.deepEqual(readCart(), [{ productId: '1', quantity: 3 }]);
+
+test('no fallback to a shared cart or another customer on this browser', async () => {
+  stored.set('little-gem-cart', JSON.stringify([item]));
+  stored.set('little-gem-cart:43', JSON.stringify([item]));
+  stored.set(oldKey, '{invalid');
+  globalThis.fetch = async (url, init) => {
+    assert.equal(url, '/api/cart');
+    assert.equal(init?.method, 'GET');
+    return Response.json({ customerId: '42', items: [] });
+  };
+  assert.deepEqual((await loadCart('42')).items, []);
+  assert.equal(stored.get('little-gem-cart:43'), JSON.stringify([item]));
 });
-test('cart rejects invalid quantities and does not silently truncate additions', () => {
-  for (const quantity of [0, -1, 1.5, NaN, 1000]) assert.throws(() => addToCart('1', quantity, 2000));
-  assert.throws(() => addToCart('1', 1, 0), /Hết hàng/);
-  addToCart('1', 999, 2000);
-  assert.throws(() => addToCart('1', 1, 2000), /999/);
-  assert.deepEqual(readCart(), [{ productId: '1', quantity: 999 }]);
+
+test('failed or wrong-account responses retain the scoped cart for retry and expose no items', async () => {
+  stored.set(oldKey, JSON.stringify([item]));
+  globalThis.fetch = async () => Response.json({ message: 'Không thể lưu giỏ hàng.' }, { status: 503 });
+  await assert.rejects(loadCart('42'), /Không thể lưu giỏ hàng/);
+  globalThis.fetch = async () => Response.json({ customerId: '43', items: [item] });
+  await assert.rejects(loadCart('42'), error => error instanceof ApiError && error.code === 'ACCOUNT_CHANGED');
+  assert.equal(stored.get(oldKey), JSON.stringify([item]));
+  assert.deepEqual(events, []);
 });
-test('storage failure is understandable and never announces a saved cart', () => {
+
+test('cart rejects invalid quantities and server stock conflicts without reporting success', async () => {
+  for (const quantity of [0, -1, 1.5, NaN, 1000])
+    await assert.rejects(addToCart('42', '1', quantity, 2000), /Số lượng/);
+  await assert.rejects(addToCart('42', '1', 1, 0), /Hết hàng/);
+  globalThis.fetch = async () => Response.json({ message: 'Chỉ còn 3 sản phẩm.' }, { status: 409 });
+  await assert.rejects(addToCart('42', '1', 2, 3), /Chỉ còn 3/);
+  assert.deepEqual(events, []);
+});
+
+test('only confirmed writes notify the UI, even with browser storage blocked', async () => {
   const original = localStorage.setItem;
+  const calls: unknown[] = [];
   localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+  globalThis.fetch = async (url, init) => {
+    calls.push([url, init?.method, JSON.parse(String(init?.body))]);
+    return Response.json({ customerId: '42', items: init?.method === 'POST' ? [item] : [] });
+  };
   try {
-    assert.throws(() => saveCart([{ productId: '1', quantity: 1 }]), /Không thể lưu giỏ hàng/);
-    assert.deepEqual(events, []);
+    await addToCart('42', '1', 2);
+    await setCartQuantity('42', item, 0);
+    assert.deepEqual(calls, [
+      ['/api/cart', 'POST', { customerId: '42', ...item }],
+      ['/api/cart', 'PUT', { customerId: '42', productId: '1', expectedQuantity: 2, quantity: 0 }],
+    ]);
+    assert.deepEqual(events, ['cartchange', 'cartchange']);
   } finally { localStorage.setItem = original; }
-});
-test('successful save notifies the same-tab cart and malformed JSON is safe', () => {
-  stored = '{invalid'; assert.deepEqual(readCart(), []);
-  saveCart([{ productId: '1', quantity: 1 }]);
-  assert.deepEqual(events, ['cartchange']);
 });
 
 test('API keeps HTTP status and explains rate limiting even for plain-text responses', async () => {

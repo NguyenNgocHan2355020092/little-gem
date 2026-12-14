@@ -1,3 +1,4 @@
+import { cartFixture } from './cart-fixture.mjs';
 import assert from 'node:assert/strict';
 import { test, before, after } from 'node:test';
 import { chromium } from 'playwright';
@@ -12,13 +13,14 @@ before(async () => { browser = await chromium.launch({ headless: true, ...(proce
 after(async () => { await browser?.close(); });
 async function setup(t, cart = []) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  const state = { signedIn: false, locked: false, failMe: false, failProducts: false, failRegions: false, duplicate: false, products: [product], requests: [] };
+  const state = { cart: cartFixture(customer.id, cart), customerId: customer.id, signedIn: cart.length > 0, locked: false, failMe: false, failProducts: false, failRegions: false, duplicate: false, products: [product], requests: [] };
   const errors = [];
   context.on('page', page => page.on('pageerror', e => errors.push(e.message)));
   t.after(async () => { await context.close(); assert.deepEqual(errors, []); });
   await context.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname;
     state.requests.push(path);
+    if (path.startsWith('/api/cart')) return state.cart.handle(route, state.signedIn && !state.locked && state.customerId, product.stockQuantity);
     let status = 200, data = {};
     if (path === '/api/auth/me') { status = state.failMe ? 503 : state.signedIn && !state.locked ? 200 : 401; data = status === 200 ? customer : { message: status === 503 ? 'Không thể tải tài khoản.' : 'Phiên đăng nhập đã hết hạn hoặc bị thu hồi.' }; }
     else if (path === '/api/auth/register') { status = state.duplicate ? 409 : 201; data = state.duplicate ? { message: 'Email đã tồn tại.' } : customer; }
@@ -29,7 +31,7 @@ async function setup(t, cart = []) {
       state.signedIn = status === 200;
     }
     else if (path === '/api/auth/logout') { state.signedIn = false; status = 204; }
-    else if (path === '/api/account/profile') data = { ...customer, phone: '', gender: '', dateOfBirth: '', avatarUrl: null, addresses: [] };
+    else if (path === '/api/account/profile') { status = state.signedIn && !state.locked ? 200 : 401; data = { ...customer, phone: '', gender: '', dateOfBirth: '', avatarUrl: null, addresses: [] }; }
     else if (path === '/api/special-programs') data = state.banners ?? [];
     else if (path === '/api/products') { status = state.failProducts ? 503 : 200; data = status === 200 ? state.products : { message: 'Không thể tải sản phẩm.' }; }
     else if (path === '/api/products/vong-thu') data = product;
@@ -39,11 +41,10 @@ async function setup(t, cart = []) {
   });
   const page = await context.newPage(); page.setDefaultTimeout(5000);
   await page.goto(base + '/');
-  await page.evaluate(items => localStorage.setItem('little-gem-cart', JSON.stringify(items)), cart);
   return { page, context, state };
 }
-async function login(page, password = 'Customer!12345') {
-  await page.getByLabel('Email', { exact: true }).fill(customer.email);
+async function login(page, password = 'Customer!12345', email = customer.email) {
+  await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByLabel('Mật khẩu (ít nhất 12 ký tự)', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
 }
@@ -136,6 +137,7 @@ test('cart remains usable when shipping API fails, quantity errors are explained
   await page.getByText('Chỉ còn 3 sản phẩm.', { exact: true }).waitFor();
   assert.equal(await quantity.inputValue(), '1');
   await quantity.fill('2'); await quantity.blur();
+  await page.waitForFunction(() => document.querySelector('input[type=number]')?.value === '2');
   await page.reload();
   await page.getByRole('heading', { name: product.name, exact: true }).waitFor();
   assert.equal(await page.getByRole('spinbutton').inputValue(), '2');
@@ -152,6 +154,92 @@ test('cart load error can retry; unavailable products can be removed', async t =
   assert.equal(await page.getByRole('link', { name: 'Tiến hành đặt hàng' }).count(), 0);
   await page.getByRole('button', { name: 'Bỏ khỏi giỏ', exact: true }).click();
   await page.getByText('Giỏ hàng trống.', { exact: false }).waitFor();
+});
+test('A signs out, B buys the same item, and A still has the original unchecked cart', async t => {
+  const { page, state } = await setup(t);
+  const other = { ...customer, id: '43', name: 'Khách B', email: 'buyer-b@example.test' };
+  let user = customer;
+  let order;
+  state.signedIn = true;
+  await page.route('**/api/**', async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === '/api/auth/login') {
+      user = request.postDataJSON().email === customer.email ? customer : other;
+      state.signedIn = true;
+      state.customerId = user.id;
+      return route.fulfill({ json: user });
+    }
+    if (state.signedIn && path === '/api/auth/me') return route.fulfill({ json: user });
+    if (state.signedIn && path === '/api/account/profile') return route.fulfill({ json: {
+      ...user, phone: null, addresses: [],
+    } });
+    if (path === '/api/shipping-regions') return route.fulfill({ json: [{ id: 1, name: 'Hà Nội', fee: 20000 }] });
+    if (path === '/api/orders' && request.method() === 'POST') {
+      order = request.postDataJSON();
+      state.cart.checkout(order);
+      return route.fulfill({ status: 201, json: { id: '80' } });
+    }
+    if (path === '/api/orders/80') return route.fulfill({ json: {
+      ...order, number: 'LG-B', currency: 'VND', total: order.expectedTotal,
+      items: [{ ...product, quantity: 1, price: product.salePrice }], payments: [{ method: 'cod' }],
+    } });
+    return route.fallback();
+  });
+  const add = async () => {
+    await page.goto(base + '/products/vong-thu');
+    await page.getByRole('button', { name: 'Thêm vào giỏ', exact: true }).click();
+    await page.getByText('Đã thêm vào giỏ', { exact: true }).waitFor();
+    await page.getByRole('link', { name: 'Xem giỏ hàng' }).click();
+    await page.getByRole('spinbutton').waitFor();
+  };
+  const switchTo = async account => {
+    await page.goto(base + '/account/profile');
+    await page.getByRole('button', { name: 'Đăng xuất' }).click();
+    await page.waitForURL('**/login');
+    await login(page, undefined, account.email);
+    await page.waitForURL(base + '/');
+    await page.goto(base + '/cart');
+  };
+  const check = page.getByRole('checkbox', { name: 'Chọn Vòng thử' });
+  const badge = page.getByRole('link', { name: 'Xem giỏ hàng' });
+  await add();
+  await page.getByRole('button', { name: 'Tăng số lượng Vòng thử' }).click();
+  await page.waitForFunction(() => document.querySelector('input[type=number]')?.value === '2');
+  await check.check();
+  await switchTo(other);
+  await page.getByText('Giỏ hàng trống.', { exact: false }).waitFor();
+  assert.equal((await badge.innerText()).trim(), '0');
+  await add();
+  assert.equal(await check.isChecked(), false);
+  assert.equal(await page.getByRole('spinbutton').inputValue(), '1');
+  await check.check();
+  await page.getByRole('link', { name: 'Tiến hành đặt hàng' }).click();
+  await page.getByLabel('Số điện thoại', { exact: true }).fill('0901234567');
+  await page.getByLabel('Khu vực giao hàng', { exact: true }).selectOption('1');
+  await page.getByLabel('Phường/xã', { exact: true }).fill('Phường thử');
+  await page.getByLabel('Số nhà, đường và địa chỉ chi tiết').fill('123 Đường thử');
+  await page.getByRole('button', { name: 'Xác nhận đặt hàng COD' }).click();
+  await page.getByText('Đã tiếp nhận đơn hàng LG-B.').waitFor();
+  assert.equal(order.customerId, other.id);
+  assert.deepEqual(order.items, [{ productId: '1', quantity: 1 }]);
+  await page.goto(base + '/cart');
+  await page.getByText('Giỏ hàng trống.', { exact: false }).waitFor();
+  await switchTo(customer);
+  assert.equal(await page.getByRole('spinbutton').inputValue(), '2');
+  assert.equal((await badge.innerText()).trim(), '2');
+  assert.equal(await check.isChecked(), false);
+});
+test('signing out in another tab clears the cart and badge on the open tab', async t => {
+  const { page, context } = await setup(t, [{ productId: '1', quantity: 2 }]);
+  await page.goto(base + '/cart');
+  await page.getByRole('checkbox', { name: 'Chọn Vòng thử' }).check();
+  const second = await context.newPage();
+  await second.goto(base + '/account/profile');
+  await second.getByRole('button', { name: 'Đăng xuất' }).click();
+  await page.getByText('Giỏ hàng trống.', { exact: false }).waitFor();
+  assert.equal((await page.getByRole('link', { name: 'Xem giỏ hàng' }).innerText()).trim(), '0');
+  assert.equal(await page.getByRole('link', { name: 'Tiến hành đặt hàng' }).count(), 0);
 });
 test('cart synchronizes quantities across tabs', async t => {
   const { page, context } = await setup(t, [{ productId: '1', quantity: 1 }]);
@@ -175,12 +263,12 @@ test('repeated add on detail and listing respects displayed stock', async t => {
   await page.goto(base + '/cart'); await page.getByRole('spinbutton').waitFor();
   assert.equal(await page.getByRole('spinbutton').inputValue(), '3');
 });
-test('storage failure while adding shows a message instead of a false success', async t => {
+test('server failure while adding shows a message instead of a false success', async t => {
   const { page, state } = await setup(t);
   state.signedIn = true;
   await page.goto(base + '/products/vong-thu');
   await page.getByRole('button', { name: 'Thêm vào giỏ', exact: true }).waitFor();
-  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('Quota exceeded', 'QuotaExceededError'); }; });
+  await page.route('**/api/cart', route => route.fulfill({ status: 503, json: { message: 'Không thể lưu giỏ hàng.' } }));
   await page.getByRole('button', { name: 'Thêm vào giỏ', exact: true }).click();
   await page.getByRole('alert').filter({ hasText: 'Không thể lưu giỏ hàng' }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'Đã thêm vào giỏ', exact: true }).count(), 0);
@@ -213,12 +301,12 @@ test('banner opens public product, add requires login and returns to the right d
   assert.equal(state.requests.includes('/api/auth/me'), false);
   await add.click();
   await page.getByText('Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng.').waitFor();
-  assert.equal(await page.evaluate(() => localStorage.getItem('little-gem-cart')), '[]');
+  assert.deepEqual(state.cart.items(customer.id), []);
   await login(page);
   await page.waitForURL('**/products/vong-thu');
   await add.click();
   await page.getByText('Đã thêm vào giỏ', { exact: true }).waitFor();
-  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('little-gem-cart'))), [{ productId: '1', quantity: 1 }]);
+  assert.deepEqual(state.cart.items(customer.id), [{ productId: '1', quantity: 1 }]);
   await page.goto(base);
   await banner.getByRole('link').click();
   await add.waitFor();
@@ -235,7 +323,7 @@ test('guest quick add checks login and failed session checks do not write cart',
   state.failMe = false;
   await quick.click();
   await page.getByText('Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng.').waitFor();
-  assert.equal(await page.evaluate(() => localStorage.getItem('little-gem-cart')), '[]');
+  assert.deepEqual(state.cart.items(customer.id), []);
 });
 test('carousel autoplays, wraps in both directions and is usable on small screens', async t => {
   const { page, state } = await setup(t);
@@ -307,4 +395,79 @@ test('staff can select a product by code, upload, reorder and hide a banner', as
   await page.getByRole('button', { name: 'Lưu banner' }).click();
   await page.getByText('Vị trí 5 · Đã ẩn').waitFor();
   assert.equal(saved.active, false);
+});
+
+test('admin can cancel or confirm deletion, including stopped products and hidden banners', async t => {
+  const { page } = await setup(t);
+  const version = '0000000000000001';
+  let item = { ...product, code: 'VONG-01', status: 'active', version };
+  let banner = { id: '7', productId: item.id, bannerUrl: first.bannerUrl, sortOrder: 3, active: true, version };
+  const requests = [];
+  await page.route('**/api/**', async route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (path === '/api/auth/me') return route.fulfill({ json: { ...customer, role: 'seller' } });
+    if (path === '/api/admin/products') return route.fulfill({ json: item ? [item] : [] });
+    if (path === '/api/admin/special-programs') return route.fulfill({ json: banner ? [banner] : [] });
+    if (req.method() !== 'DELETE') return route.fallback();
+    const body = req.postDataJSON();
+    requests.push({ path, body });
+    if (path === '/api/admin/products/1') {
+      if (body.action === 'archive') item = { ...item, status: 'archived', version: '0000000000000002' };
+      else {
+        item = null;
+        banner.active = false;
+      }
+    } else if (path === '/api/admin/special-programs/7') {
+      if (body.version === version) {
+        banner.version = '0000000000000003';
+        return route.fulfill({ status: 409, json: { message: 'Banner đã thay đổi. Hãy tải lại.' } });
+      }
+      banner = null;
+    } else return route.fallback();
+    return route.fulfill({ status: 204 });
+  });
+  const button = name => page.getByRole('button', { name, exact: true });
+  const confirmAction = async (name, accept, expected) => {
+    let message;
+    page.once('dialog', async dialog => {
+      message = dialog.message();
+      await (accept ? dialog.accept() : dialog.dismiss());
+    });
+    await button(name).click();
+    assert.match(message, expected);
+  };
+  await page.goto(base + '/admin');
+  for (const width of [320, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const box = await button('Xóa sản phẩm').boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= width, 'Product deletion must be visible at ' + width);
+  }
+  await confirmAction('Xóa sản phẩm', false, /VONG-01/);
+  assert.equal(requests.length, 0);
+  await confirmAction('Ngừng bán', true, /Ngừng bán/);
+  await page.getByRole('cell', { name: 'Ngừng bán', exact: true }).waitFor();
+  await button('Điều chỉnh kho').click();
+  await confirmAction('Xóa sản phẩm', true, /banner/);
+  await page.getByText(/Đã xóa sản phẩm/).waitFor();
+  assert.equal(await button('Xóa sản phẩm').count(), 0);
+  assert.equal(await button('Cập nhật tồn kho').count(), 0);
+  assert.deepEqual(requests[1], { path: '/api/admin/products/1', body: { action: 'delete', version: '0000000000000002' } });
+  await button('Chương trình đặc biệt').click();
+  await page.getByText(/Sản phẩm đã xóa/).first().waitFor();
+  await page.setViewportSize({ width: 320, height: 900 });
+  const bannerBox = await button('Xóa banner').boundingBox();
+  assert.ok(bannerBox.x >= 0 && bannerBox.x + bannerBox.width <= 320);
+  await button('Sửa banner').click();
+  assert.equal(await page.getByLabel('Sản phẩm quảng bá').inputValue(), '');
+  await button('Hủy').click();
+  await confirmAction('Xóa banner', false, /vị trí 3/);
+  assert.equal(requests.length, 2);
+  await confirmAction('Xóa banner', true, /vị trí 3/);
+  await page.getByRole('alert').filter({ hasText: /Banner đã thay đổi/ }).waitFor();
+  assert.equal(await button('Xóa banner').count(), 1);
+  await button('Tải lại').click();
+  await confirmAction('Xóa banner', true, /vị trí 3/);
+  await page.getByText('Chưa có banner trang chủ.').waitFor();
+  assert.deepEqual(requests[3], { path: '/api/admin/special-programs/7', body: { version: '0000000000000003' } });
 });

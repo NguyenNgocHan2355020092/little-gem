@@ -38,23 +38,27 @@ declare global {
     }
   }
 }
-export async function authenticate(
-  req: Request,
-  _res: Response,
-  next: NextFunction,
-) {
+export async function sessionUser(req: Request): Promise<User | undefined> {
   const token = req.cookies?.lg_session;
-  if (typeof token !== "string" || token.length !== 64)
-    throw new HttpError(401, "Vui lòng đăng nhập.");
+  if (typeof token !== "string" || token.length !== 64) return;
   req.sessionHash = tokenHash(token);
   const result = await query(
     await database(),
     `SELECT CONVERT(varchar(20),c.CustomerId) id,c.FullName name,c.Email email,c.AccountRole role FROM dbo.CustomerSessions s JOIN dbo.Customers c ON c.CustomerId=s.CustomerId WHERE s.TokenHash=@hash AND s.RevokedAt IS NULL AND s.ExpiresAt>SYSUTCDATETIME() AND c.IsActive=1 AND c.DeletedAt IS NULL`,
     { hash: req.sessionHash },
   );
-  if (!result.recordset[0])
+  return result.recordset[0];
+}
+export async function authenticate(
+  req: Request,
+  _res: Response,
+  next: NextFunction,
+) {
+  const user = await sessionUser(req);
+  if (!req.sessionHash) throw new HttpError(401, "Vui lòng đăng nhập.");
+  if (!user)
     throw new HttpError(401, "Phiên đăng nhập đã hết hạn hoặc bị thu hồi.");
-  req.user = result.recordset[0];
+  req.user = user;
   next();
 }
 export const requireRole =

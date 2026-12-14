@@ -6,12 +6,12 @@ Hoàn tất ngày 11/12/2026. Chỉ thay đổi checkout và phản hồi lỗi 
 
 - Lưu nguyên nội dung và mã yêu cầu trước khi gửi COD. Nếu mất phản hồi, khách có thể tải lại trang và kiểm tra lại cùng yêu cầu, kể cả khi sản phẩm vừa hết hàng. Yêu cầu mới gắn tài khoản đã gửi.
 - Khi backend xác nhận giá, phí hoặc tồn kho thay đổi trước khi tạo đơn, tải lại dữ liệu để khách kiểm tra và xác nhận tổng mới; giữ thông tin giao hàng đang nhập.
-- Lỗi lưu yêu cầu trên trình duyệt ngăn gửi đơn và có thông báo. Lỗi dọn giỏ sau khi server xác nhận thành công không biến đơn thành thất bại. Chỉ trừ số lượng đã mua khỏi giỏ hiện tại; xóa mã chờ trước khi dọn giỏ để tránh trừ lặp khi lưu trữ lỗi.
+- Trình duyệt lưu mã yêu cầu trước khi gửi đơn để có thể thử lại khi mất kết nối. Máy chủ chỉ xóa các dòng đã mua trong cùng giao dịch SQL với việc tạo đơn. Nếu số lượng đã thay đổi ở thiết bị khác, ứng dụng yêu cầu xem lại giỏ trước khi đặt hàng.
 - Giữ nguyên transaction và truy vấn tham số hiện có; bổ sung mã lỗi `CHECKOUT_CHANGED` để giao diện phân biệt trường hợp bị từ chối với trường hợp chưa biết kết quả.
 
 ## Bằng chứng kiểm thử
 
-- 5 kiểm thử checkout bằng Chrome: dữ liệu giao hàng/tổng tiền; mất phản hồi rồi tải lại và gửi đúng mã cũ; lỗi lưu trình duyệt; đổi phí và giữ địa chỉ; dọn giỏ lỗi sau khi tạo đơn thành công.
+- 5 kiểm thử checkout bằng Chrome: dữ liệu giao hàng/tổng tiền; mất phản hồi rồi tải lại và gửi đúng mã cũ; lỗi lưu trình duyệt; đổi phí và giữ địa chỉ; lỗi khi dọn mã yêu cầu sau khi tạo đơn thành công.
 - 18 kiểm thử hồi quy trình duyệt danh sách/chi tiết, tài khoản và giỏ hàng: đạt. Tổng cộng 23/23.
 - 13 kiểm thử frontend: đạt. 17 kiểm thử backend: đạt; hai bộ SQL được bỏ qua trong lệnh test mặc định.
 - Bộ tích hợp SQL Server chạy riêng: đạt trên database tạm độc lập, được dọn sau chạy. Kiểm tra tổng tiền backend bất chấp số tiền giả từ client; khu vực ngừng hỗ trợ; thiếu tồn; cùng mã gửi đồng thời chỉ tạo một đơn và trừ kho một lần; cùng mã khác nội dung/tài khoản bị từ chối; bản chụp tên/chất liệu/giá/ảnh giữ nguyên khi sửa sản phẩm.
@@ -29,4 +29,4 @@ SQL: trong `server`, cấu hình `RUN_SQL_TESTS=true`, `TEST_SQL_HOST`, `TEST_SQ
 
 ## Giới hạn
 
-Mã chờ lưu bằng sessionStorage để phục hồi trong cùng tab qua tải lại. Không bảo đảm tự phục hồi khi đóng tab, xóa dữ liệu trình duyệt hoặc chuyển thiết bị. Nếu chưa chắc kết quả và mất mã chờ, khách cần xem lịch sử đơn trước khi đặt lại. Khi trình duyệt không cho dọn giỏ, đơn vẫn thành công nhưng giỏ có thể còn sản phẩm.
+Mã chờ lưu bằng sessionStorage để phục hồi trong cùng tab qua tải lại. Không bảo đảm tự phục hồi khi đóng tab, xóa dữ liệu trình duyệt hoặc chuyển thiết bị. Nếu chưa chắc kết quả và mất mã chờ, khách cần xem lịch sử đơn trước khi đặt lại. Nếu trình duyệt không xóa được mã chờ, việc kiểm tra lại cùng mã sẽ trả về đơn đã tạo và giữ nguyên các sản phẩm vừa thêm sau đó.

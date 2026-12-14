@@ -1,3 +1,4 @@
+import { cartFixture } from './cart-fixture.mjs';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { test, before, after } from 'node:test';
@@ -11,12 +12,13 @@ before(async () => { browser = await chromium.launch({ headless: true, executabl
 after(async () => { await browser?.close(); });
 async function setup(t) {
   const context = await browser.newContext({ viewport: { width: 1728, height: 1117 } });
-  const state = { signedIn: true, profile: { ...user, phone: '0901234567', gender: 'female', dateOfBirth: '2000-01-01', avatarUrl: null, addresses: [{ id: '10', recipient: user.name, phone: '0901234567', address: '123 Đường A', ward: 'Phường A', region: 'Hồ Chí Minh', regionId: 1, isDefault: true }] }, orders: [], failSave: false };
+  const state = { cart: cartFixture(user.id), signedIn: true, profile: { ...user, phone: '0901234567', gender: 'female', dateOfBirth: '2000-01-01', avatarUrl: null, addresses: [{ id: '10', recipient: user.name, phone: '0901234567', address: '123 Đường A', ward: 'Phường A', region: 'Hồ Chí Minh', regionId: 1, isDefault: true }] }, orders: [], failSave: false };
   const errors = [];
   context.on('page', page => page.on('pageerror', error => errors.push(error.message)));
   t.after(async () => { await context.close(); assert.deepEqual(errors, []); });
   await context.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname, method = route.request().method();
+    if (path.startsWith('/api/cart')) return state.cart.handle(route, state.signedIn && user.id);
     let status = 200, data = {};
     if (path === '/api/auth/me') { status = state.signedIn ? 200 : 401; data = state.signedIn ? { ...user, name: state.profile.name } : { message: 'Đăng nhập' }; }
     else if (path === '/api/auth/login') { state.signedIn = true; data = user; }
@@ -33,7 +35,7 @@ async function setup(t) {
     else if (path === '/api/account/avatar') { state.profile.avatarUrl = image; data = { url: image }; status = 201; }
     else if (path === '/api/products') data = products;
     else if (path === '/api/shipping-regions') data = [{ id: 1, name: 'Hồ Chí Minh', fee: 30000 }];
-    else if (path === '/api/orders' && method === 'POST') { state.orders.push(route.request().postDataJSON()); status = 201; data = { id: '100' }; }
+    else if (path === '/api/orders' && method === 'POST') { state.orders.push(route.request().postDataJSON()); state.cart.checkout(state.orders.at(-1)); status = 201; data = { id: '100' }; }
     else if (path === '/api/orders/100') data = { id: '100', number: 'LG-TEST', recipient: user.name, phone: '0901234567', address: '123 Đường A', ward: 'Phường A', region: 'Hồ Chí Minh', currency: 'VND', total: 180000, items: [{ name: products[0].name, material: 'Đá tự nhiên', quantity: 1, image, price: 150000, total: 150000 }], payments: [{ method: 'cod', status: 'pending' }] };
     else { status = 404; data = { message: 'Missing fixture: ' + path }; }
     await route.fulfill({ status, contentType: 'application/json', body: status === 204 ? '' : JSON.stringify(data) });
@@ -81,9 +83,12 @@ test('account opens profile, saves edits and default address, cancel keeps data,
 test('cart selection and saved address carry to checkout; only selected products ordered, real confirmation', async t => {
   const { page, state } = await setup(t);
   await page.goto(base + '/cart');
-  await page.evaluate(() => localStorage.setItem('little-gem-cart', JSON.stringify([{ productId: '1', quantity: 1 }, { productId: '2', quantity: 1 }])));
+  await page.evaluate(() => localStorage.setItem('little-gem-cart:42', JSON.stringify([{ productId: '1', quantity: 1 }, { productId: '2', quantity: 1 }])));
   await page.reload();
-  await page.getByLabel('Chọn Vòng thử 2', { exact: true }).uncheck();
+  assert.equal(await page.getByLabel('Chọn Vòng thử 1', { exact: true }).isChecked(), false);
+  assert.equal(await page.getByLabel('Chọn Vòng thử 2', { exact: true }).isChecked(), false);
+  assert.equal(await page.getByRole('link', { name: 'Tiến hành đặt hàng' }).count(), 0);
+  await page.getByLabel('Chọn Vòng thử 1', { exact: true }).check();
   await page.screenshot({ path: '/tmp/lg-cart-desktop.png', fullPage: true });
   await page.getByRole('link', { name: 'Tiến hành đặt hàng', exact: true }).click();
   await page.getByLabel('Địa chỉ đã lưu', { exact: true }).waitFor();
@@ -102,7 +107,8 @@ test('cart selection and saved address carry to checkout; only selected products
   assert.equal(state.orders[0].expectedTotal, 180000);
   assert.equal(state.orders[0].paymentMethod, 'cod');
   assert.equal(state.orders[0].deliveryMethod, 'standard');
-  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('little-gem-cart'))), [{ productId: '2', quantity: 1 }]);
+  assert.equal(await page.evaluate(() => localStorage.getItem('little-gem-cart:42')), null);
+  assert.deepEqual(state.cart.items(user.id), [{ productId: '2', quantity: 1 }]);
   assert.equal(await page.locator('.confirmation-products img').getAttribute('src'), image);
   await page.setViewportSize({ width: 1728, height: 1117 }); await page.screenshot({ path: '/tmp/lg-confirmation-desktop.png', fullPage: true });
 });
@@ -210,8 +216,10 @@ test('Figma login and registration validate confirmation and return to checkout'
 test('checkout retains manual address when viewing payment methods and reloading', async t => {
   const { page } = await setup(t);
   await page.goto(base + '/cart');
-  await page.evaluate(() => localStorage.setItem('little-gem-cart', JSON.stringify([{ productId: '1', quantity: 1 }])));
-  await page.goto(base + '/checkout');
+  await page.evaluate(() => localStorage.setItem('little-gem-cart:42', JSON.stringify([{ productId: '1', quantity: 1 }])));
+  await page.reload();
+  await page.getByLabel('Chọn Vòng thử 1', { exact: true }).check();
+  await page.getByRole('link', { name: 'Tiến hành đặt hàng' }).click();
   await page.getByLabel('Địa chỉ đã lưu', { exact: true }).waitFor();
   await page.getByLabel('Địa chỉ đã lưu', { exact: true }).selectOption('');
   assert.equal(await page.getByLabel('Số nhà, đường và địa chỉ chi tiết', { exact: true }).inputValue(), '');

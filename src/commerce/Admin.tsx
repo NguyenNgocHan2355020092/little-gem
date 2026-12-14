@@ -2,7 +2,8 @@ import { ProductImages } from "./ProductImages";
 import { AdminPrograms } from "./AdminPrograms";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, formatMoney, type User } from "./api";
-import { Link, OrderList } from "./CommerceApp";
+import { Link } from "./CommerceApp";
+import { OrderList } from "./Orders";
 import { elementOptions } from "../page2/product-data";
 const emptyProduct = {
   code: "",
@@ -20,7 +21,7 @@ const emptyProduct = {
   story: [] as any[],
 };
 export function Admin({ user }: { user: User | null }) {
-  const [tab, setTab] = useState("products");
+  const [tab, setTab] = useState(() => new URLSearchParams(location.search).get("tab") === "orders" ? "orders" : "products");
   if (!user) return <Link to="/login">Đăng nhập để quản trị</Link>;
   if (user.role === "customer")
     return <p>Bạn không có quyền truy cập trang người bán.</p>;
@@ -128,10 +129,17 @@ function Products() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const load = () =>
-    api<any[]>("/admin/products")
-      .then(setRows)
-      .catch((e) => setError(e.message));
+  async function load() {
+    setBusy(true);
+    setError("");
+    try {
+      setRows(await api<any[]>("/admin/products"));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   useEffect(() => {
     void load();
   }, []);
@@ -187,11 +195,40 @@ function Products() {
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
+  async function removeProduct(
+    row: { id: string; version: string; code: string; name: string },
+    action: "archive" | "delete",
+  ) {
+    const label = `${row.code} — ${row.name}`;
+    const deleting = action === "delete";
+    const question = deleting
+      ? `Xóa sản phẩm “${label}” khỏi cửa hàng và danh sách quản trị?\nCác banner liên kết sẽ bị ẩn. Lịch sử đơn hàng và kho vẫn được giữ.\nBạn không thể hoàn tác trên trang quản trị.`
+      : `Ngừng bán “${label}”? Bạn có thể mở bán lại trong mục Sửa / ảnh.`;
+    if (busy || !confirm(question)) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await api("/admin/products/" + row.id, "DELETE", { version: row.version, action });
+      if (stockEdit?.id === row.id) setStockEdit(null);
+      if (deleting) {
+        setRows(current => current.filter(item => item.id !== row.id));
+        setNotice(`Đã xóa sản phẩm “${label}”.`);
+      } else {
+        setNotice(`Đã ngừng bán “${label}”.`);
+        await load();
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <>
       <p role="alert">{error}</p>
       <p role="status">{notice}</p>
-      <button disabled={busy} onClick={() => { setError(""); void load(); }}>Tải lại sản phẩm và kho</button>
+      <button disabled={busy} onClick={() => { setNotice(""); void load(); }}>Tải lại sản phẩm và kho</button>
       {stockEdit && <form onSubmit={stock} className="stock-editor">
         <h2>Điều chỉnh kho — {stockEdit.name}</h2>
         <p>Tồn kho hiện tại: {stockEdit.stockQuantity}</p>
@@ -203,14 +240,16 @@ function Products() {
       {!edit ? (
         <>
           <button
+            disabled={busy}
             onClick={() => {
               setError("");
+              setNotice("");
               setEdit(structuredClone(emptyProduct));
             }}
           >
             Thêm sản phẩm
           </button>
-          <table>
+          <table className="admin-products">
             <thead>
               <tr>
                 <th>Ảnh</th><th>Mã / tên</th>
@@ -232,7 +271,7 @@ function Products() {
                   <td>
                     {formatMoney(row.salePrice ?? row.listPrice, row.currency)}
                   </td>
-                  <td>{row.stockQuantity}</td>
+                  <td><span className="mobile-stock-label">Tồn kho </span>{row.stockQuantity}</td>
                   <td>
                     {(
                       {
@@ -242,10 +281,13 @@ function Products() {
                       } as Record<string, string>
                     )[row.status] || row.status}
                   </td>
-                  <td>
+                  <td><div className="catalog-actions">
                     <button
                       disabled={busy}
-                      onClick={() =>
+                      onClick={() => {
+                        setBusy(true);
+                        setError("");
+                        setNotice("");
                         api("/admin/products/" + row.id)
                           .then((p) => {
                             if (p.currency !== "VND") {
@@ -255,38 +297,25 @@ function Products() {
                             setEdit(p);
                           })
                           .catch((e) => setError(e.message))
-                      }
+                          .finally(() => setBusy(false));
+                      }}
                     >
                       Sửa / ảnh
-                    </button>{" "}
+                    </button>
                     <button disabled={busy} onClick={() => { setError(""); setNotice(""); setStockEdit({ ...row, requestKey: crypto.randomUUID() }); }}>
                       Điều chỉnh kho
-                    </button>{" "}
+                    </button>
                     <button
+                      className="secondary"
                       disabled={busy || row.status === "archived"}
-                      onClick={async () => {
-                        if (
-                          !confirm(
-                            "Ngừng bán sản phẩm? Lịch sử đơn vẫn được giữ.",
-                          )
-                        )
-                          return;
-                        setBusy(true);
-                        try {
-                          await api("/admin/products/" + row.id, "DELETE", {
-                            version: row.version,
-                          });
-                          await load();
-                        } catch (e) {
-                          setError((e as Error).message);
-                        } finally {
-                          setBusy(false);
-                        }
-                      }}
+                      onClick={() => removeProduct(row, "archive")}
                     >
                       Ngừng bán
                     </button>
-                  </td>
+                    <button className="danger" disabled={busy} onClick={() => removeProduct(row, "delete")}>
+                      Xóa sản phẩm
+                    </button>
+                  </div></td>
                 </tr>
               ))}
             </tbody>

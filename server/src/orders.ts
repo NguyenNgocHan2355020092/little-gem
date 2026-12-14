@@ -1,4 +1,6 @@
 import { invoiceProvider } from "./invoice-provider.js";
+import { checkCartOwner, takeCartItems } from "./cart.js";
+import { sampleReviews } from "./sample-reviews.js";
 import { Router } from "express";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -110,6 +112,9 @@ orders.put(
 );
 orders.post("/orders", authenticate, async (req, res) => {
   const input = checkoutInput.parse(req.body);
+  // Preserve retry hashes for orders placed before account carts were introduced.
+  const fromCart = req.body.customerId !== undefined;
+  if (fromCart) checkCartOwner(req.user!.id, id.parse(req.body.customerId));
   input.items.sort((a, b) =>
     BigInt(a.productId) < BigInt(b.productId) ? -1 : 1,
   );
@@ -130,6 +135,7 @@ orders.post("/orders", authenticate, async (req, res) => {
         throw new HttpError(409, "Yêu cầu đặt hàng này đã được dùng.");
       return { id: prior.id, publicId: prior.publicId };
     }
+    if (fromCart) await takeCartItems(db, req.user!.id, input.items);
     const region = (
       await query(
         db,
@@ -166,6 +172,17 @@ orders.post("/orders", authenticate, async (req, res) => {
         "Giá hoặc phí giao hàng đã thay đổi. Vui lòng kiểm tra tổng mới trước khi đặt.",
         "CHECKOUT_CHANGED",
       );
+    if (req.user!.role === "customer") {
+      // The recipient may be different from the registered account holder.
+      await query(db, `
+        UPDATE dbo.Customers SET Phone=@phone, UpdatedAt=SYSUTCDATETIME()
+        WHERE CustomerId=@customer AND NULLIF(TRIM(Phone),'') IS NULL;
+        IF NOT EXISTS (SELECT 1 FROM dbo.CustomerAddresses WITH (UPDLOCK,HOLDLOCK) WHERE CustomerId=@customer)
+          INSERT dbo.CustomerAddresses(CustomerId,RecipientName,Phone,AddressLine1,City,Region,CountryCode,IsDefault)
+          VALUES(@customer,@recipient,@phone,@address,@ward,@region,'VN',1);`,
+        { customer: req.user!.id, phone: input.phone, recipient: input.recipient,
+          address: input.address, ward: input.ward, region: region.name });
+    }
     const order = (
       await query(
         db,
@@ -215,9 +232,16 @@ orders.post("/orders", authenticate, async (req, res) => {
         },
       );
     }
+    // Approve only after checkout and inventory checks, within the same transaction.
+    // The early return for a repeated checkout key never replays these transitions.
     await query(
       db,
-      `INSERT dbo.Payments(OrderId,RequestKey,PaymentMethod,Provider,Amount,Currency) VALUES(@id,@key,'cod','manual-cod',@total,'VND'); INSERT dbo.OrderStatusHistory(OrderId,ToStatus,ActorReference) VALUES(@id,'pending',@actor);`,
+      `INSERT dbo.Payments(OrderId,RequestKey,PaymentMethod,Provider,Amount,Currency)
+         VALUES(@id,@key,'cod','manual-cod',@total,'VND');
+       INSERT dbo.OrderStatusHistory(OrderId,ToStatus,ActorReference) VALUES(@id,'pending',@actor);
+       UPDATE dbo.Orders SET OrderStatus='confirmed',UpdatedAt=SYSUTCDATETIME() WHERE OrderId=@id;
+       INSERT dbo.OrderStatusHistory(OrderId,FromStatus,ToStatus,Reason,ActorReference)
+         VALUES(@id,'pending','confirmed',N'Tự động duyệt đơn COD.','system:auto-approval');`,
       {
         id: order.id,
         key: randomUUID(),
@@ -230,23 +254,38 @@ orders.post("/orders", authenticate, async (req, res) => {
       req.user!,
       "order.create",
       order.id,
-      "Đặt hàng COD; chưa thu tiền",
+      "Đặt hàng COD, tự động duyệt, chưa thu tiền",
     );
     return order;
   });
   res.status(201).json(result);
 });
-orders.get("/orders", authenticate, async (req, res) =>
-  res.json(
-    (
-      await query(
-        await database(),
-        `SELECT CONVERT(varchar(20),o.OrderId) id,o.OrderNumber number,o.OrderStatus status,o.TotalAmount total,o.Currency currency,o.CreatedAt createdAt,CONVERT(varchar(16),CONVERT(binary(8),o.RowVersion),2) version,(SELECT TOP(1) p.PaymentStatus FROM dbo.Payments p WHERE p.OrderId=o.OrderId ORDER BY p.PaymentId DESC) paymentStatus FROM dbo.Orders o WHERE o.CustomerId=@id ORDER BY o.OrderId DESC`,
+orders.get("/orders", authenticate, async (req, res) => {
+  const db = await database();
+  const rows = (await query(
+        db,
+        `SELECT CONVERT(varchar(20),o.OrderId) id,o.OrderNumber number,o.OrderStatus status,
+                o.TotalAmount total,o.Currency currency,o.CreatedAt createdAt,
+                CONVERT(varchar(16),CONVERT(binary(8),o.RowVersion),2) version,
+                (SELECT TOP(1) p.PaymentStatus FROM dbo.Payments p WHERE p.OrderId=o.OrderId ORDER BY p.PaymentId DESC) paymentStatus,
+                items.itemCount,items.reviewedCount
+         FROM dbo.Orders o
+         CROSS APPLY (
+           SELECT COUNT(*) itemCount,COUNT(r.ReviewId) reviewedCount
+           FROM dbo.OrderItems i LEFT JOIN dbo.ProductReviews r ON r.ProductId=i.ProductId
+             AND r.CustomerId=o.CustomerId AND o.OrderStatus='delivered'
+           WHERE i.OrderId=o.OrderId
+         ) items
+         WHERE o.CustomerId=@id ORDER BY o.OrderId DESC`,
         { id: req.user!.id },
-      )
-    ).recordset,
-  ),
-);
+      )).recordset;
+  const samples = await sampleReviews(db, { customerId: req.user!.id });
+  for (const row of rows) {
+    const count = samples.filter(sample => sample.orderId === row.id).length;
+    if (count) { row.reviewedCount += count; row.sampleCount = count; }
+  }
+  res.json(rows);
+});
 orders.get(
   "/admin/orders",
   authenticate,
@@ -279,10 +318,26 @@ orders.get("/orders/:id", authenticate, async (req, res) => {
   row.items = (
     await query(
       db,
-      `SELECT DisplayName name,Material material,DefaultImageUrl image,Quantity quantity,UnitPrice price,LineTotal total FROM dbo.OrderItems WHERE OrderId=@id ORDER BY OrderItemId`,
-      { id: orderId },
+      `SELECT CONVERT(varchar(20),i.ProductId) productId,i.DisplayName name,i.Material material,
+              i.DefaultImageUrl image,i.Quantity quantity,i.UnitPrice price,i.LineTotal total,
+              p.slug reviewSlug,r.Rating rating,r.CreatedAt reviewedAt,
+              CONVERT(bit,CASE WHEN r.ReviewId IS NULL THEN 0 ELSE 1 END) reviewed
+       FROM dbo.OrderItems i
+       LEFT JOIN dbo.v_StorefrontProducts p ON p.id=CONVERT(varchar(20),i.ProductId) AND p.currency='VND' AND @canReview=1
+       LEFT JOIN dbo.ProductReviews r ON r.ProductId=i.ProductId AND r.CustomerId=@customer AND @canReview=1
+       WHERE i.OrderId=@id ORDER BY i.OrderItemId`,
+      { id: orderId, customer: req.user!.id, canReview: row.status === "delivered" && req.user!.role === "customer" },
     )
   ).recordset;
+  if (row.status === "delivered" && req.user!.role === "customer") {
+    const samples = await sampleReviews(db, { customerId: req.user!.id });
+    for (const item of row.items) {
+      const sample = samples.find(s => s.orderId === orderId && s.productId === item.productId);
+      if (sample && !item.reviewed) Object.assign(item, {
+        reviewed: true, sample: true, rating: sample.rating, reviewedAt: sample.createdAt,
+      });
+    }
+  }
   row.payments = (
     await query(
       db,
@@ -293,7 +348,13 @@ orders.get("/orders/:id", authenticate, async (req, res) => {
   row.history = (
     await query(
       db,
-      `SELECT h.FromStatus fromStatus,h.ToStatus toStatus,h.Reason reason,h.ChangedAt at,c.FullName actorName,CONVERT(bit,CASE WHEN c.DeletedAt IS NULL THEN 0 ELSE 1 END) actorDeleted FROM dbo.OrderStatusHistory h LEFT JOIN dbo.Customers c ON c.CustomerId=TRY_CONVERT(bigint,h.ActorReference) WHERE h.OrderId=@id ORDER BY h.HistoryId`,
+      `SELECT h.FromStatus fromStatus,h.ToStatus toStatus,h.Reason reason,h.ChangedAt at,
+              CASE WHEN h.ActorReference='system:auto-approval' THEN N'Hệ thống'
+                   WHEN h.ActorReference IN ('system:test-dispatch','system:test-receipt') THEN N'Hệ thống thử nghiệm'
+                   ELSE c.FullName END actorName,
+              CONVERT(bit,CASE WHEN c.DeletedAt IS NULL THEN 0 ELSE 1 END) actorDeleted
+       FROM dbo.OrderStatusHistory h LEFT JOIN dbo.Customers c ON c.CustomerId=TRY_CONVERT(bigint,h.ActorReference)
+       WHERE h.OrderId=@id ORDER BY h.HistoryId`,
       { id: orderId },
     )
   ).recordset;
@@ -320,7 +381,7 @@ orders.patch("/orders/:id/status", authenticate, async (req, res) => {
     })
     .parse(req.body);
   await transaction(async (db) => {
-    await authorizeWrite(db, req);
+    await authorizeWrite(db, req, [req.user!.role]);
     const row = (
       await query(
         db,
@@ -329,14 +390,11 @@ orders.patch("/orders/:id/status", authenticate, async (req, res) => {
       )
     ).recordset[0];
     if (!row) throw new HttpError(404, "Không tìm thấy đơn hàng.");
-    if (
-      req.user!.role === "customer" &&
-      (row.customer !== req.user!.id || input.status !== "cancelled")
-    )
-      throw new HttpError(
-        403,
-        "Bạn chỉ được hủy đơn của mình trước khi giao vận chuyển.",
-      );
+    if (req.user!.role === "customer") {
+      if (row.customer !== req.user!.id || !["cancelled", "delivered"].includes(input.status))
+        throw new HttpError(403, "Bạn chỉ được hủy hoặc xác nhận nhận hàng cho đơn của mình.");
+      if (input.status === "delivered") input.reason = "Khách hàng xác nhận đã nhận hàng.";
+    }
     if (row.currency !== "VND")
       throw new HttpError(409, "Đơn cũ khác tiền tệ chỉ được xem.");
     if (row.status === input.status) return;
@@ -451,7 +509,7 @@ orders.get(
     const stock = (
       await query(
         db,
-        `SELECT CONVERT(varchar(20),ProductId) id,DisplayName name,StockQuantity quantity,ProductStatus status,Currency currency FROM dbo.Products ORDER BY StockQuantity,ProductId`,
+        `SELECT CONVERT(varchar(20),ProductId) id,DisplayName name,StockQuantity quantity,ProductStatus status,Currency currency FROM dbo.Products WHERE DeletedAt IS NULL ORDER BY StockQuantity,ProductId`,
       )
     ).recordset;
     const sales = (

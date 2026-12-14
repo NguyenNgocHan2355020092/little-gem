@@ -97,7 +97,7 @@ catalog.get("/special-programs", async (_req, res) => {
     SELECT CONVERT(varchar(20), s.ProgramId) id, s.BannerUrl bannerUrl, p.slug, p.name
     FROM dbo.SpecialPrograms s
     JOIN dbo.v_StorefrontProducts p ON s.ProductId = CONVERT(bigint, p.id)
-    WHERE s.IsActive = 1 AND p.currency = 'VND'
+    WHERE s.DeletedAt IS NULL AND s.IsActive = 1 AND p.currency = 'VND'
     ORDER BY s.SortOrder, s.ProgramId`);
   res.json(result.recordset);
 });
@@ -108,7 +108,7 @@ catalog.get("/admin/special-programs", async (_req, res) => {
     SELECT CONVERT(varchar(20), ProgramId) id, CONVERT(varchar(20), ProductId) productId,
            BannerUrl bannerUrl, SortOrder sortOrder, IsActive active,
            CONVERT(varchar(16), CONVERT(binary(8), RowVersion), 2) version
-    FROM dbo.SpecialPrograms ORDER BY SortOrder, ProgramId`);
+    FROM dbo.SpecialPrograms WHERE DeletedAt IS NULL ORDER BY SortOrder, ProgramId`);
   res.json(result.recordset);
 });
 const programInput = z.object({
@@ -125,7 +125,7 @@ async function saveProgram(req: Request, programId?: string) {
     await authorizeWrite(db, req, ["owner", "seller"]);
     const product = await query(db, `
       SELECT DisplayName name, ProductStatus status, Currency currency
-      FROM dbo.Products WHERE ProductId = @productId`, { productId: input.productId });
+      FROM dbo.Products WHERE ProductId = @productId AND DeletedAt IS NULL`, { productId: input.productId });
     const row = product.recordset[0];
     if (!row) throw new HttpError(404, "Không tìm thấy sản phẩm.");
     if (input.active && (row.status !== "active" || row.currency !== "VND"))
@@ -135,7 +135,7 @@ async function saveProgram(req: Request, programId?: string) {
           UPDATE dbo.SpecialPrograms
           SET ProductId=@productId, BannerUrl=@bannerUrl, SortOrder=@sortOrder, IsActive=@active
           OUTPUT CONVERT(varchar(20), inserted.ProgramId) id
-          WHERE ProgramId=@programId AND RowVersion=@expected`, { ...input, programId, expected })
+          WHERE ProgramId=@programId AND DeletedAt IS NULL AND RowVersion=@expected`, { ...input, programId, expected })
       : await query(db, `
           INSERT dbo.SpecialPrograms(ProductId, BannerUrl, SortOrder, IsActive)
           OUTPUT CONVERT(varchar(20), inserted.ProgramId) id
@@ -152,13 +152,29 @@ catalog.post("/admin/special-programs", async (req, res) =>
 catalog.put("/admin/special-programs/:id", async (req, res) =>
   res.json(await saveProgram(req, id.parse(req.params.id))),
 );
+catalog.delete("/admin/special-programs/:id", async (req, res) => {
+  const programId = id.parse(req.params.id);
+  const expected = Buffer.from(version.parse(req.body?.version), "hex");
+  await transaction(async db => {
+    await authorizeWrite(db, req, ["owner", "seller"]);
+    const result = await query(db, `
+      UPDATE dbo.SpecialPrograms SET IsActive=0, DeletedAt=SYSUTCDATETIME()
+      OUTPUT CONVERT(varchar(20), inserted.ProductId) productId, inserted.SortOrder sortOrder
+      WHERE ProgramId=@programId AND DeletedAt IS NULL AND RowVersion=@expected`, { programId, expected });
+    const row = result.recordset[0];
+    if (!row) throw new HttpError(409, "Banner đã thay đổi hoặc đã bị xóa. Hãy tải lại.");
+    await audit(db, req.user!, "program.delete", programId,
+      `Banner vị trí ${row.sortOrder}, sản phẩm #${row.productId}`);
+  });
+  res.sendStatus(204);
+});
 
 catalog.get("/admin/products", async (_req, res) =>
   res.json(
     (
       await query(
         await database(),
-        `SELECT CONVERT(varchar(20),ProductId) id,ProductCode code,Slug slug,DisplayName name,PhoneticName phoneticName,CategoryCode category,ElementCode element,Material material,ListPrice listPrice,SalePrice salePrice,Currency currency,StockQuantity stockQuantity,ProductStatus status,CONVERT(varchar(16),CONVERT(binary(8),RowVersion),2) version  ,(SELECT TOP (1) ImageUrl FROM dbo.ProductImages i WHERE i.ProductId=dbo.Products.ProductId AND ImageRole='default' ORDER BY SortOrder) cardPic FROM dbo.Products ORDER BY ProductId DESC`,
+        `SELECT CONVERT(varchar(20),ProductId) id,ProductCode code,Slug slug,DisplayName name,PhoneticName phoneticName,CategoryCode category,ElementCode element,Material material,ListPrice listPrice,SalePrice salePrice,Currency currency,StockQuantity stockQuantity,ProductStatus status,CONVERT(varchar(16),CONVERT(binary(8),RowVersion),2) version  ,(SELECT TOP (1) ImageUrl FROM dbo.ProductImages i WHERE i.ProductId=dbo.Products.ProductId AND ImageRole='default' ORDER BY SortOrder) cardPic FROM dbo.Products WHERE DeletedAt IS NULL ORDER BY ProductId DESC`,
       )
     ).recordset,
   ),
@@ -169,7 +185,7 @@ catalog.get("/admin/products/:id", async (req, res) => {
   const row = (
     await query(
       db,
-      `SELECT CONVERT(varchar(20),ProductId) id,ProductCode code,Slug slug,DisplayName name,PhoneticName phoneticName,CategoryCode category,ElementCode element,Material material,ListPrice listPrice,SalePrice salePrice,Currency currency,StockQuantity stockQuantity,ProductStatus status,CONVERT(varchar(16),CONVERT(binary(8),RowVersion),2) version FROM dbo.Products WHERE ProductId=@id`,
+      `SELECT CONVERT(varchar(20),ProductId) id,ProductCode code,Slug slug,DisplayName name,PhoneticName phoneticName,CategoryCode category,ElementCode element,Material material,ListPrice listPrice,SalePrice salePrice,Currency currency,StockQuantity stockQuantity,ProductStatus status,CONVERT(varchar(16),CONVERT(binary(8),RowVersion),2) version FROM dbo.Products WHERE ProductId=@id AND DeletedAt IS NULL`,
       { id: productId },
     )
   ).recordset[0];
@@ -212,7 +228,7 @@ async function saveProduct(req: any, existing?: string) {
     if (existing) {
       const result = await query(
         db,
-        `UPDATE dbo.Products SET ProductCode=@code,Slug=@slug,DisplayName=@name,PhoneticName=@phoneticName,CategoryCode=@category,ElementCode=@element,Material=@material,ListPrice=@listPrice,SalePrice=@salePrice,Currency='VND',ProductStatus=@status,UpdatedAt=SYSUTCDATETIME() WHERE ProductId=@id AND RowVersion=@version`,
+        `UPDATE dbo.Products SET ProductCode=@code,Slug=@slug,DisplayName=@name,PhoneticName=@phoneticName,CategoryCode=@category,ElementCode=@element,Material=@material,ListPrice=@listPrice,SalePrice=@salePrice,Currency='VND',ProductStatus=@status,UpdatedAt=SYSUTCDATETIME() WHERE ProductId=@id AND DeletedAt IS NULL AND RowVersion=@version`,
         Object.fromEntries(
           Object.entries(values).filter(
             ([k]) => !["collections", "images", "story"].includes(k),
@@ -282,23 +298,28 @@ catalog.put("/admin/products/:id", async (req, res) =>
 );
 catalog.delete("/admin/products/:id", async (req, res) => {
   const productId = id.parse(req.params.id);
-  const v = version.parse(req.body.version);
+  // Older clients send only a version when the user chooses "Ngừng bán".
+  const input = z.object({ version, action: z.enum(["archive", "delete"]).default("archive") }).parse(req.body);
+  const deleting = input.action === "delete";
   await transaction(async (db) => {
     await authorizeWrite(db, req, ["owner", "seller"]);
     const result = await query(
       db,
-      `UPDATE dbo.Products SET ProductStatus='archived',UpdatedAt=SYSUTCDATETIME() WHERE ProductId=@id AND RowVersion=@version`,
-      { id: productId, version: Buffer.from(v, "hex") },
+      `UPDATE dbo.Products
+       SET ProductStatus='archived', UpdatedAt=SYSUTCDATETIME(),
+           DeletedAt=CASE WHEN @deleting=1 THEN SYSUTCDATETIME() END
+       OUTPUT inserted.ProductCode code, inserted.DisplayName name
+       WHERE ProductId=@id AND DeletedAt IS NULL AND RowVersion=@version`,
+      { id: productId, version: Buffer.from(input.version, "hex"), deleting },
     );
-    if (!result.rowsAffected[0])
-      throw new HttpError(409, "Sản phẩm đã thay đổi. Hãy tải lại.");
-    await audit(
-      db,
-      req.user!,
-      "product.archive",
-      productId,
-      "Ngừng bán; giữ lịch sử đơn hàng.",
-    );
+    const row = result.recordset[0];
+    if (!row) throw new HttpError(409, "Sản phẩm đã thay đổi hoặc đã bị xóa. Hãy tải lại.");
+    if (deleting) {
+      // Preserve the banner so staff can reassign it to a different product.
+      await query(db, `UPDATE dbo.SpecialPrograms SET IsActive=0
+        WHERE ProductId=@id AND DeletedAt IS NULL AND IsActive=1`, { id: productId });
+    }
+    await audit(db, req.user!, "product." + input.action, productId, `${row.code} — ${row.name}`);
   });
   res.sendStatus(204);
 });
@@ -339,7 +360,7 @@ catalog.post("/admin/products/:id/stock", async (req, res) => {
     const changed = (
       await query(
         db,
-        `UPDATE dbo.Products SET StockQuantity=StockQuantity+@delta,UpdatedAt=SYSUTCDATETIME() OUTPUT inserted.StockQuantity quantity WHERE ProductId=@id AND RowVersion=@version AND CONVERT(bigint,StockQuantity)+@delta BETWEEN 0 AND 2147483647`,
+        `UPDATE dbo.Products SET StockQuantity=StockQuantity+@delta,UpdatedAt=SYSUTCDATETIME() OUTPUT inserted.StockQuantity quantity WHERE ProductId=@id AND DeletedAt IS NULL AND RowVersion=@version AND CONVERT(bigint,StockQuantity)+@delta BETWEEN 0 AND 2147483647`,
         {
           id: productId,
           delta: input.delta,

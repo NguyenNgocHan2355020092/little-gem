@@ -127,7 +127,7 @@ accounts.get('/account/profile', authenticate, async (req, res) => {
     a.AddressLine1 address,a.City ward,a.Region region,a.IsDefault isDefault,r.RegionId regionId
     FROM dbo.CustomerAddresses a LEFT JOIN dbo.ShippingRegions r ON r.RegionName=a.Region
     WHERE a.CustomerId=@id ORDER BY a.IsDefault DESC,a.AddressId DESC`, { id: req.user!.id })).recordset;
-  res.json(profile);
+  res.json({ ...profile, id: req.user!.id });
 });
 accounts.patch('/account/profile', authenticate, async (req, res) => {
   const input = profileInput.parse(req.body);

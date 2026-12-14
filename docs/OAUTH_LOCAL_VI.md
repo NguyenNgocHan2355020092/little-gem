@@ -23,7 +23,7 @@ FACEBOOK_APP_ID=
 FACEBOOK_APP_SECRET=
 ```
 
-Dùng cùng một địa chỉ trên trình duyệt, trong cấu hình API và trên trang quản trị dịch vụ. `localhost` và `127.0.0.1` có cookie và giỏ hàng riêng. Nếu đổi địa chỉ khi đang thử, hãy bắt đầu lại từ trang đăng nhập. Cổng 5180 của Vite chuyển yêu cầu `/api` đến cổng 3000.
+Dùng cùng một địa chỉ trên trình duyệt, trong cấu hình API và trên trang quản trị dịch vụ. `localhost` và `127.0.0.1` có cookie riêng. Đăng nhập cùng một tài khoản trên hai địa chỉ sẽ thấy cùng giỏ hàng nếu dùng chung cơ sở dữ liệu. Nếu đổi địa chỉ khi đang thử, hãy bắt đầu lại từ trang đăng nhập. Cổng 5180 của Vite chuyển yêu cầu `/api` đến cổng 3000.
 
 ## 2. Google
 

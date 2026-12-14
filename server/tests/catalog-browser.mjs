@@ -24,7 +24,8 @@ async function setup(t) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   t.after(async () => { await page.close(); assert.deepEqual(errors, []); });
-  const state = { failList: false, failDetail: false, delay: 0, queries: [], longDetail: false, empty: false };
+  const state = { failList: false, failDetail: false, delay: 0, queries: [], longDetail: false, empty: false,
+    viewer: 'guest', reviews: [], submitted: [], failReviews: false, failSubmit: false };
   await page.route('**/api/**', async route => {
     const url = new URL(route.request().url());
     let status = 200, data;
@@ -36,6 +37,22 @@ async function setup(t) {
         (!url.searchParams.get('category') || product.category === url.searchParams.get('category')) &&
         (!url.searchParams.get('collection') || product.collections.includes(url.searchParams.get('collection'))) &&
         (!url.searchParams.get('element') || product.elementCode === url.searchParams.get('element')));
+    } else if (url.pathname.endsWith('/reviews')) {
+      if (route.request().method() === 'POST') {
+        const input = route.request().postDataJSON();
+        state.submitted.push(input);
+        if (state.failSubmit) return route.fulfill({ status: 503, json: { message: 'Gửi chưa thành công.' } });
+        state.reviews.unshift({ ...input, id: '50', author: 'T***', createdAt: '2026-12-14T12:00:00Z' });
+        state.viewer = 'reviewed';
+        return route.fulfill({ status: 201, json: { saved: true } });
+      }
+      if (state.failReviews) return route.fulfill({ status: 503, json: { message: 'Không thể tải' } });
+      const before = url.searchParams.get('before');
+      const items = state.reviews.filter(r => !before || Number(r.id) < Number(before));
+      const total = state.reviews.length;
+      data = { viewer: state.viewer, samples: state.samples, reviewerId: state.viewer === 'eligible' ? '42' : undefined,
+        total, average: total ? state.reviews.reduce((sum, r) => sum + r.rating, 0) / total : null,
+        items: items.slice(0, 5), nextBefore: items.length > 5 ? items[4].id : null };
     } else if (url.pathname.startsWith('/api/products/')) {
       data = (state.products ?? products).find(product => url.pathname === '/api/products/' + product.slug);
       if (data && state.longDetail) data = { ...data, name: 'Vòng tay đá tự nhiên chế tác thủ công '.repeat(5), material: 'Đá tự nhiên '.repeat(20) };
@@ -46,6 +63,110 @@ async function setup(t) {
   });
   return { page, state };
 }
+test('verified reviews follow the gallery, drag horizontally and open all older reviews', async t => {
+  const { page, state } = await setup(t);
+  state.reviews = Array.from({ length: 11 }, (_, index) => ({
+    id: String(11 - index), rating: index === 1 ? 4 : 5, author: 'N*** H***',
+    comment: index === 1 ? null : index === 0 ? 'Vòng vừa tay, sắc đá đẹp dưới ánh sáng tự nhiên.' : 'Nhận xét ' + (11 - index),
+    createdAt: '2026-12-12T12:00:00Z',
+  }));
+  await page.goto(base + '/products/vong-1#reviews');
+  const section = page.locator('#reviews');
+  const strip = section.getByRole('region', { name: 'Đánh giá mới nhất' });
+  await strip.getByRole('article').nth(4).waitFor();
+  assert.equal(await strip.getByRole('article').count(), 5);
+  assert.equal(await strip.getByRole('img', { name: '4 trên 5 sao' }).count(), 1);
+  assert.equal(await section.getByRole('button', { name: 'Viết đánh giá' }).count(), 0);
+  assert.equal(await section.getByText('Nhận xét 6', { exact: true }).count(), 0);
+  await section.scrollIntoViewIfNeeded();
+  const gallery = await page.locator('.page2-gallery').boundingBox();
+  const box = await section.boundingBox();
+  const footer = await page.locator('.store-footer').boundingBox();
+  assert.ok(box.y >= gallery.y + gallery.height - 1 && box.y + box.height <= footer.y + 1);
+  if (process.env.REVIEW_SHOTS) await section.screenshot({ path: '/tmp/lg-review-strip.png' });
+  const area = await strip.boundingBox();
+  await page.mouse.move(area.x + 420, area.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(area.x + 100, area.y + 40, { steps: 12 });
+  await page.mouse.up();
+  assert.ok(await strip.evaluate(el => el.scrollLeft > 240));
+  await strip.press('Home');
+  assert.equal(await strip.evaluate(el => el.scrollLeft), 0);
+  await section.getByRole('button', { name: 'Đánh giá tiếp theo' }).click();
+  await page.waitForFunction(() => document.querySelector('.review-strip').scrollLeft > 100);
+  await section.getByRole('button', { name: /Xem thêm/ }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByText('Nhận xét 6', { exact: true }).waitFor({state:'attached'});
+  await dialog.getByRole('article').last().scrollIntoViewIfNeeded();
+  await dialog.getByText('Nhận xét 1', { exact: true }).waitFor({state:'attached'});
+  assert.equal(await dialog.getByRole('article').count(), 11);
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await strip.press('End');
+  assert.ok(await strip.evaluate(el => el.scrollWidth > el.clientWidth && el.scrollLeft > 0));
+  assert.ok(await section.evaluate(el => el.getBoundingClientRect().right <= window.innerWidth));
+  if (process.env.REVIEW_SHOTS) await section.screenshot({ path: '/tmp/lg-review-mobile.png' });
+});
+test('sample cards are labeled separately and do not replace verified ratings or the buyer form', async t => {
+  const { page, state } = await setup(t);
+  const createdAt = '2026-12-14T12:00:00Z';
+  state.viewer = 'eligible';
+  state.samples = [{ id: 'sample-0', rating: 1, sample: true, comment: 'Hơi rộng.', createdAt }];
+  state.reviews = [{ id: '3', author: 'N***', rating: 5, comment: 'Rất vừa.', createdAt }];
+  await page.goto(base + '/products/vong-1#reviews');
+  const section = page.locator('#reviews');
+  const sample = section.getByRole('region', { name: 'Đánh giá mẫu' });
+  await sample.getByText('Hơi rộng.').waitFor();
+  assert.equal(await sample.getByText('Đã mua hàng').count(), 0);
+  await section.getByText('5,0/5', { exact: true }).waitFor();
+  await section.getByText('1,0/5', { exact: true }).waitFor();
+  await section.getByRole('button', { name: 'Viết đánh giá' }).waitFor();
+});
+test('only eligible viewers can write, selecting stars is required and comments are optional', async t => {
+  const { page, state } = await setup(t);
+  state.failReviews = true;
+  await page.goto(base + '/products/vong-1');
+  const section = page.locator('#reviews');
+  await section.getByRole('alert').waitFor();
+  state.failReviews = false;
+  state.viewer = 'ineligible';
+  await section.getByRole('button', { name: 'Thử lại' }).click();
+  await section.getByText('Bạn có thể đánh giá sau khi nhận hàng.').waitFor();
+  assert.equal(await section.getByRole('button', { name: 'Viết đánh giá' }).count(), 0);
+  state.viewer = 'eligible';
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await section.getByRole('button', { name: 'Viết đánh giá' }).click();
+  const dialog = page.getByRole('dialog');
+  const submit = dialog.getByRole('button', { name: 'Gửi đánh giá' });
+  assert.equal(await submit.isDisabled(), true);
+  await dialog.getByRole('radio', { name: '4 sao' }).check();
+  if (process.env.REVIEW_SHOTS) await dialog.screenshot({ path: '/tmp/lg-review-form.png' });
+  await submit.click();
+  await section.getByText('Cảm ơn bạn đã đánh giá sản phẩm!').waitFor();
+  assert.deepEqual(state.submitted, [{ rating: 4, customerId: '42' }]);
+  assert.equal(await section.getByRole('button', { name: /Xem thêm|Viết đánh giá/ }).count(), 0);
+  assert.equal(await section.getByRole('img', { name: '4 trên 5 sao' }).count(), 1);
+});
+test('review form preserves text after failed submission and renders plain text on success', async t => {
+  const { page, state } = await setup(t);
+  state.viewer = 'eligible';
+  state.failSubmit = true;
+  await page.goto(base + '/products/vong-1');
+  await page.getByRole('button', { name: 'Viết đánh giá' }).click();
+  await page.getByRole('radio', { name: '5 sao' }).check();
+  const comment = page.getByLabel('Bình luận', { exact: false });
+  await comment.fill('  Rất ưng ý <b>đẹp</b>  ');
+  const submit = page.getByRole('button', { name: 'Gửi đánh giá' });
+  await submit.click();
+  await page.getByText('Gửi chưa thành công.').waitFor();
+  assert.equal(await comment.inputValue(), '  Rất ưng ý <b>đẹp</b>  ');
+  state.failSubmit = false;
+  await submit.click();
+  await page.locator('#reviews').getByText('Rất ưng ý <b>đẹp</b>', { exact: true }).waitFor();
+  assert.equal(state.submitted[1].comment, 'Rất ưng ý <b>đẹp</b>');
+});
 test('all five element dots use the palette even when legacy colors are transparent', async t => {
   const { page, state } = await setup(t);
   const palette = [

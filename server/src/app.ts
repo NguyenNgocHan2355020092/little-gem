@@ -6,7 +6,9 @@ import { ZodError } from "zod";
 import { accounts } from "./accounts.js";
 import { socialAuth } from "./social-auth.js";
 import { catalog } from "./catalog.js";
+import { cart } from "./cart.js";
 import { orders } from "./orders.js";
+import { reviews } from "./reviews.js";
 import { HttpError } from "./domain.js";
 import { randomUUID } from "node:crypto";
 export function createApp() {
@@ -64,7 +66,7 @@ export function createApp() {
   app.get("/api/health", (_req, res) =>
     res.json({ status: "ok", invoiceProvider: "not_configured" }),
   );
-  app.use("/api", socialAuth(), accounts, catalog, orders);
+  app.use("/api", socialAuth(), accounts, catalog, cart, orders, reviews);
   app.use("/api", (_req, _res) => {
     throw new HttpError(404, "Không tìm thấy API.");
   });

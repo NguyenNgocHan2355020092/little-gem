@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Header, Footer } from "./Chrome";
 import { ProductStory } from "./ProductStory";
 import { ProductGallery } from "./ProductGallery";
+import { ProductReviews } from "./ProductReviews";
 import { MiniProductList } from "./MiniProductList";
 import type { Product } from "./product-data";
 import { ElementDot } from "./ElementDot";
@@ -116,6 +117,7 @@ export default function ProductDetail({
       <div className="page2-detail-content">
         <ProductStory product={product} />
         <ProductGallery product={product} />
+        <ProductReviews product={product} />
       </div>
       <Footer className="fg-525658a635" />
       <Header className="fg-24ecc3c564" />
